@@ -177,29 +177,41 @@ $is_tb = str_starts_with(GRAPH_TABLE, 'TB_');
 $raw_page = $is_tb ? 'telemetry.php' : 'table.php';
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en" data-theme="dark">
 <head>
     <meta charset="utf-8">
     <title>Tunebar Graph - <?php echo htmlspecialchars(GRAPH_TABLE); ?></title>
+    <script>(function(){try{var t=localStorage.getItem('tb-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
     <style>
-        body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; margin: 1.5rem; color: #1a1a1a; background: #fafafa; }
+        :root { color-scheme: dark; --bg:#0b0f19; --fg:#e2e8f0; --card:#131b2e; --border:#1e293b;
+                --accent:#00d2ff; --accent-ink:#04141c; --muted:#94a3b8; --code-bg:#0f172a;
+                --btn-bg:#1a2438; --btn-hover:#223050; --grid:#223047; }
+        :root[data-theme="light"] { color-scheme: light; --bg:#fafafa; --fg:#1a1a1a; --card:#fff; --border:#d0d0d0;
+                --accent:#0b57d0; --accent-ink:#fff; --muted:#666; --code-bg:#f4f5f7;
+                --btn-bg:#fafafa; --btn-hover:#f0f0f0; --grid:#ececec; }
+        body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; margin: 1.5rem; color: var(--fg); background: var(--bg); }
+        .titlerow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
         h1 { font-size: 1.4rem; margin-bottom: 0.25rem; }
-        .sub { color: #666; font-size: 0.85rem; margin-bottom: 1rem; }
-        a { color: #0b57d0; text-decoration: none; }
+        #themeBtn { border: 1px solid var(--border); background: var(--btn-bg); color: var(--fg); border-radius: 6px;
+                    padding: 3px 9px; cursor: pointer; font-size: 0.95rem; }
+        #themeBtn:hover { border-color: var(--accent); }
+        .sub { color: var(--muted); font-size: 0.85rem; margin-bottom: 1rem; }
+        a { color: var(--accent); text-decoration: none; }
         a:hover { text-decoration: underline; }
-        code { background: #f4f5f7; padding: 1px 4px; border-radius: 3px; }
+        code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
         .bar { display: flex; align-items: center; gap: 1rem; margin: 0.5rem 0 0.75rem; flex-wrap: wrap; font-size: 0.85rem; }
-        .ranges { display: inline-flex; gap: 0; border: 1px solid #d0d0d0; border-radius: 4px; overflow: hidden; }
-        .ranges button { border: none; border-right: 1px solid #d0d0d0; background: #fafafa; padding: 3px 10px; cursor: pointer; }
+        .ranges { display: inline-flex; gap: 0; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+        .ranges button { border: none; border-right: 1px solid var(--border); background: var(--btn-bg); color: var(--fg); padding: 3px 10px; cursor: pointer; }
         .ranges button:last-child { border-right: none; }
-        .ranges button:hover { background: #f0f0f0; }
-        .ranges button.active { background: #0b57d0; color: #fff; }
+        .ranges button:hover { background: var(--btn-hover); }
+        .ranges button.active { background: var(--accent); color: var(--accent-ink); }
         select, label { font-size: 0.85rem; }
-        .hint { color: #888; font-size: 0.8rem; }
-        .chartbox { position: relative; height: 460px; border: 1px solid #d0d0d0; border-radius: 6px; padding: 8px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-        .empty { padding: 2rem; color: #666; text-align: center; }
-        .btn-sm { font-size:0.85rem; padding:3px 8px; border:1px solid #d0d0d0; border-radius:4px; background:#fff; cursor:pointer; }
-        .btn-sm:hover { background:#f5f5f5; }
+        select { background: var(--btn-bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; }
+        .hint { color: var(--muted); font-size: 0.8rem; }
+        .chartbox { position: relative; height: 460px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .empty { padding: 2rem; color: var(--muted); text-align: center; }
+        .btn-sm { font-size:0.85rem; padding:3px 8px; border:1px solid var(--border); border-radius:4px; background:var(--btn-bg); color:var(--fg); cursor:pointer; }
+        .btn-sm:hover { background:var(--btn-hover); }
     </style>
     <script src="assets/chart.umd.js"></script>
     <script src="assets/hammer.min.js"></script>
@@ -207,7 +219,10 @@ $raw_page = $is_tb ? 'telemetry.php' : 'table.php';
 </head>
 <body>
 
-<h1>Tunebar device graph (<?php echo htmlspecialchars(GRAPH_TABLE); ?>)</h1>
+<div class="titlerow">
+    <h1>Tunebar device graph (<?php echo htmlspecialchars(GRAPH_TABLE); ?>)</h1>
+    <button id="themeBtn" title="Toggle day / night theme">☀️</button>
+</div>
 <p class="sub">
     from <a href="<?php echo $raw_page; ?>?table=<?php echo htmlspecialchars(GRAPH_TABLE); ?>"><?php echo $raw_page; ?>?table=<?php echo htmlspecialchars(GRAPH_TABLE); ?></a>
     <?php if ($latest !== null): ?>
@@ -256,6 +271,28 @@ const AVAILABLE = <?php echo $metrics_json; ?>;
 const CNT_COLS = <?php echo $cnt_cols_json; ?>;
 const GRAPH_TABLE = <?php echo json_encode(GRAPH_TABLE); ?>;
 const IS_TB = <?php echo $is_tb ? 'true' : 'false'; ?>;
+
+const CHART_THEME = {
+    dark:  { grid: '#223047', tick: '#94a3b8' },
+    light: { grid: '#ececec', tick: '#666' }
+};
+const curTheme = () => (document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+let chartTick = CHART_THEME[curTheme()].tick;
+
+const themeBtn = document.getElementById('themeBtn');
+function themeIcon() {
+    themeBtn.textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙';
+}
+themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('tb-theme', next); } catch (e) {}
+    themeIcon();
+    if (typeof window.__tbApplyChartTheme === 'function') {
+        window.__tbApplyChartTheme();
+    }
+});
+themeIcon();
 
 const DATA = RAW.map(p => {
     const m = p[0].match(/(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
@@ -347,7 +384,7 @@ if (DATA.length) {
             const ctx = chart.ctx;
             ctx.save();
             ctx.font = Chart.helpers.toFont(x.options.ticks.font || {}).string;
-            ctx.fillStyle = '#666';
+            ctx.fillStyle = chartTick;
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             for (const tick of x.ticks) {
@@ -383,6 +420,7 @@ if (DATA.length) {
     });
 
     let curMetric = null;
+    Chart.defaults.color = chartTick;
     const chart = new Chart(document.getElementById('chart'), {
         type: 'line',
         plugins: [verticalTicks],
@@ -412,7 +450,7 @@ if (DATA.length) {
                     min: 0,
                     max: 100,
                     title: { display: true, text: 'Percentage (%)' },
-                    grid: { color: '#ececec' }
+                    grid: { color: CHART_THEME[curTheme()].grid }
                 },
                 y2: {
                     position: 'right',
@@ -469,6 +507,15 @@ if (DATA.length) {
             }
         }
     });
+
+    window.__tbApplyChartTheme = function () {
+        const t = CHART_THEME[curTheme()];
+        chartTick = t.tick;
+        Chart.defaults.color = t.tick;
+        chart.options.scales.y.grid.color = t.grid;
+        chart.update('none');
+    };
+    window.__tbChart = chart;
 
     // Populate Secondary Axis dropdown options
     const secondary = document.getElementById('secondary');
