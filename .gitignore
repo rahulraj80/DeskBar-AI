@@ -51,7 +51,7 @@ scratch/
 !README.md
 CONTINUATION.md
 all_verified_stations.json
-ask.php
+/ask.php
 temp_pcm.bin
 ref_codec_dev.c
 ref_i2s.c

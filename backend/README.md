@@ -7,6 +7,20 @@ This directory contains standalone, self-hosted reference implementations for th
 
 ---
 
+### Live PHP deployment (autobots.my.to)
+
+The `*.php` files and `process_voice.py` here are the live site's files, deployed
+by copying them to `/var/www/html/`. Commit live edits here before the next
+deploy, or the copy will overwrite them.
+
+Server-only configuration stays in `/var/www/conf/` and is not in this repo:
+`db_connect.php`, `db_config.php`, `auth.php`, `auth_config.php`, and
+`groq_api_key` (one line, `root:www-data`, mode 640; the `GROQ_API_KEY`
+environment variable takes priority). `index.php` also needs Parsedown in
+`/var/www/html/assets/parsedown/`.
+
+---
+
 ## 1. AI Voice Assistant Backend Architecture
 
 ```
