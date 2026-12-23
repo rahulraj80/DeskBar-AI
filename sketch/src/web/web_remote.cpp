@@ -820,6 +820,9 @@ static void handle_power_profile_get() {
     json += "\"gate_wifi\":" + String(pwr->gate_wifi ? "true" : "false") + ",";
     json += "\"gate_audio\":" + String(pwr->gate_audio ? "true" : "false") + ",";
     json += "\"gate_sensors\":" + String(pwr->gate_sensors ? "true" : "false") + ",";
+    json += "\"low_batt_econ\":" + String(pwr->low_batt_econ ? "true" : "false") + ",";
+    json += "\"low_batt_v_mv\":" + String(pwr->low_batt_v_mv) + ",";
+    json += "\"low_batt_dark_x\":" + String(pwr->low_batt_dark_x) + ",";
     json += "\"cal_source\":\"" + String(battery_get_cal_source()) + "\",";
     json += "\"cal_source_label\":\"" + String(battery_get_cal_source_label()) + "\",";
     json += "\"cal_time\":\"" + String(battery_get_cal_timestamp()) + "\",";
@@ -854,6 +857,9 @@ static void handle_power_profile_post() {
             if (doc.containsKey("gate_wifi")) pwr.gate_wifi = doc["gate_wifi"];
             if (doc.containsKey("gate_audio")) pwr.gate_audio = doc["gate_audio"];
             if (doc.containsKey("gate_sensors")) pwr.gate_sensors = doc["gate_sensors"];
+            if (doc.containsKey("low_batt_econ")) pwr.low_batt_econ = doc["low_batt_econ"];
+            if (doc.containsKey("low_batt_v_mv")) pwr.low_batt_v_mv = doc["low_batt_v_mv"];
+            if (doc.containsKey("low_batt_dark_x")) pwr.low_batt_dark_x = doc["low_batt_dark_x"];
         }
     } else {
         if (server.hasArg("bl_start")) pwr.bl_start = server.arg("bl_start").toInt();
@@ -867,6 +873,9 @@ static void handle_power_profile_post() {
         if (server.hasArg("gate_wifi")) pwr.gate_wifi = (server.arg("gate_wifi") == "1" || server.arg("gate_wifi") == "true");
         if (server.hasArg("gate_audio")) pwr.gate_audio = (server.arg("gate_audio") == "1" || server.arg("gate_audio") == "true");
         if (server.hasArg("gate_sensors")) pwr.gate_sensors = (server.arg("gate_sensors") == "1" || server.arg("gate_sensors") == "true");
+        if (server.hasArg("low_batt_econ")) pwr.low_batt_econ = (server.arg("low_batt_econ") == "1" || server.arg("low_batt_econ") == "true");
+        if (server.hasArg("low_batt_v_mv")) pwr.low_batt_v_mv = server.arg("low_batt_v_mv").toInt();
+        if (server.hasArg("low_batt_dark_x")) pwr.low_batt_dark_x = server.arg("low_batt_dark_x").toInt();
     }
 
     power_profile_set(&pwr);

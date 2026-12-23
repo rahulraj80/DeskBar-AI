@@ -17,7 +17,10 @@ static const power_profile_t DEFAULT_PROFILE = {
     .inactivity_tier = true,
     .gate_wifi       = true,
     .gate_audio      = true,
-    .gate_sensors    = true
+    .gate_sensors    = true,
+    .low_batt_econ   = false,   // enable only once the MJ1 curve is fitted
+    .low_batt_v_mv   = 3550,    // placeholder: ~20 % once the curve exists
+    .low_batt_dark_x = 2
 };
 
 void power_profile_init(void) {
@@ -37,6 +40,9 @@ void power_profile_init(void) {
             s_cfg.gate_wifi       = s_pwr_pref.getBool("gate_wifi", DEFAULT_PROFILE.gate_wifi);
             s_cfg.gate_audio      = s_pwr_pref.getBool("gate_audio", DEFAULT_PROFILE.gate_audio);
             s_cfg.gate_sensors    = s_pwr_pref.getBool("gate_sensor", DEFAULT_PROFILE.gate_sensors);
+            s_cfg.low_batt_econ   = s_pwr_pref.getBool("lb_econ", DEFAULT_PROFILE.low_batt_econ);
+            s_cfg.low_batt_v_mv   = s_pwr_pref.getUShort("lb_vmv", DEFAULT_PROFILE.low_batt_v_mv);
+            s_cfg.low_batt_dark_x = s_pwr_pref.getUChar("lb_darkx", DEFAULT_PROFILE.low_batt_dark_x);
             log_i("[PWR] Profile loaded from NVS: BL[%u-%u] Dark:%u RampUp:%ums HoldHigh:%ums RampDown:%ums Dark:%ums",
                   s_cfg.bl_start, s_cfg.bl_end, s_cfg.bl_black, s_cfg.ramp_up_ms, s_cfg.hold_high_ms, s_cfg.ramp_down_ms, s_cfg.hold_dark_ms);
         } else {
@@ -68,6 +74,9 @@ void power_profile_set(const power_profile_t *config) {
         s_pwr_pref.putBool("gate_wifi", s_cfg.gate_wifi);
         s_pwr_pref.putBool("gate_audio", s_cfg.gate_audio);
         s_pwr_pref.putBool("gate_sensor", s_cfg.gate_sensors);
+        s_pwr_pref.putBool("lb_econ", s_cfg.low_batt_econ);
+        s_pwr_pref.putUShort("lb_vmv", s_cfg.low_batt_v_mv);
+        s_pwr_pref.putUChar("lb_darkx", s_cfg.low_batt_dark_x);
         s_pwr_pref.end();
         log_i("[PWR] Saved updated power profile to NVS");
     }

@@ -19,6 +19,14 @@ typedef struct {
     bool     gate_wifi;       // Duty-cycle Wi-Fi off during dark on battery (default: true)
     bool     gate_audio;      // Gate NS_MODE audio amp when dark/idle (default: true)
     bool     gate_sensors;    // Put IMU to sleep when dark (default: true)
+
+    // Tier 5 - economy cycle on a low pack. Held OFF by default: the threshold
+    // is a voltage, and the voltage that means "20 %" depends on the SOC curve
+    // served by battery_cal.php. Fit the curve to the MJ1 first, then set
+    // low_batt_v_mv to whatever that curve calls 20 % and flip the flag.
+    bool     low_batt_econ;   // Economy cycle below low_batt_v_mv (default: false)
+    uint16_t low_batt_v_mv;   // Economy entry threshold, pack millivolts (default: 3550)
+    uint8_t  low_batt_dark_x; // Dark-phase multiplier while in economy (default: 2)
 } power_profile_t;
 
 void power_profile_init(void);

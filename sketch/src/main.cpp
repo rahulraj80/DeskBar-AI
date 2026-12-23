@@ -1,5 +1,6 @@
 #include "battery/battery.h"
 #include "power/power_profile.h"
+#include "power/power_guard.h"
 #include "updater/updater.h"
 #include "secrets/secrets_manager.h"
 #include "ui/screens/ui_Screen_Consent.h"
@@ -156,6 +157,16 @@ void setup() {
   analogReadResolution(12); // 9–13 bits supported
   analogSetAttenuation(ADC_11db); // Full-scale ~3.3V
 
+  // The low-pack guard wakes on a timer only to look for a charger. If none
+  // arrived, go straight back to sleep before LVGL, the panel or the radio is
+  // brought up - a full boot just to re-park would cost more than it saves.
+  power_guard_init();
+  if (power_guard_stay_asleep()) {
+    // I2C and the backlight PWM are not initialised yet, so this must not try to
+    // black the panel out - the panel is still unlit at this point.
+    power_guard_sleep_early("still below the recovery threshold at wake");
+  }
+
   i2c_master_Init(); // init i2c
   initLittleFS(); // Mount LittleFS early so /rec.wav and /wifi.json are always accessible
   secrets_manager_init(); // Initialize decoupled secrets & unique hardware table
@@ -225,7 +236,7 @@ void setup() {
   createTaskChecked(audio_loop_task, "audio_loop", 14 * 1024, 6, 1);
   createTaskChecked(rtc_read_task, "getDateTimeTask", 3 * 1024, 3, 1);
   createTaskChecked(button_input_task, "buttonInputTask", 4 * 1024, 2, 1);
-  createTaskChecked(batt_level_read_task, "readBatteryLevel", 2 * 1024, 1, 1);
+  createTaskChecked(batt_level_read_task, "readBatteryLevel", 4 * 1024, 1, 1);
   createTaskChecked(serial_debug_beacon_task, "debugBeacon", 4 * 1024, 1, 1);
 
   // Core 0 (System Core - lower priority than LVGL priority 5)

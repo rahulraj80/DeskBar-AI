@@ -251,6 +251,36 @@ void update_clock_breathing(void) {
   }
   nixie_clock_set_compact(tiered);
 
+  // Tier 5 - economy cycle on a low pack. Keyed on pack volts, not the reported
+  // percentage: the percentage comes from a curve that is still fitted to the
+  // previous pack, while the voltage is measured. The cycle keeps the full black
+  // phase (multiplied) and drops HOLD_HIGH to zero, so the digits are lit only
+  // for the fade-in - the clock stays readable, the panel stops sitting bright
+  // for 2 s out of every 10.
+  //
+  // Held off unless low_batt_econ is set, because the voltage that means
+  // "20 %" is not known until battery_cal.php serves a curve fitted to the
+  // cell actually in the device.
+  // This callback runs every 30 ms, so the pack is only re-read once every 5 s:
+  // getBatteryStatus() does a full ADC read plus curve lookup and would
+  // otherwise burn the very CPU the economy cycle is meant to save.
+  static uint32_t s_econ_check_ms = 0;
+  static bool     s_econ_active   = false;
+  if (!pwr->low_batt_econ) {
+    s_econ_active = false;
+  } else if (now - s_econ_check_ms >= 5000UL) {
+    s_econ_check_ms = now;
+    float econ_v = 0.0f;
+    uint8_t econ_pct = 0;
+    getBatteryStatus(&econ_v, &econ_pct);
+    const bool on_charger = (battery_charge_state() == BATT_CHARGE_CHARGING);
+    s_econ_active = !on_charger && (econ_v * 1000.0f <= (float)pwr->low_batt_v_mv);
+  }
+  bool econ = s_econ_active;
+  if (econ) {
+    full_black_ms *= (pwr->low_batt_dark_x ? pwr->low_batt_dark_x : 1);
+  }
+
   // Breathing is the parked state: hold 80 MHz for the whole cycle instead of
   // flipping 240/80 at every fade — the cycle is static imagery once the
   // digits are drawn. Audio, AI recording and an active radio still get
@@ -322,6 +352,13 @@ void update_clock_breathing(void) {
         float progress = (float)elapsed / (float)ramp_up;
         uint8_t current_val = min_bl + (uint8_t)(progress * (float)(max_bl - min_bl));
         setUpduty(255 - current_val);
+      } else if (econ) {
+        // Economy cycle: no bright hold. The digits have just been drawn by the
+        // fade-in, so drop straight to the fade-out instead of sitting at the
+        // ceiling for hold_high ms.
+        breath_state    = BREATH_FADE_OUT;
+        breath_timer_ms = millis();
+        log_i("[BREATH] State -> FADE_OUT (economy) | From: %u -> %u (%ums)", max_bl, min_bl, ramp_down);
       } else {
         setUpduty(255 - max_bl);
         breath_state    = BREATH_HOLD_HIGH;

@@ -7,7 +7,7 @@ CORE 1:
   xTaskCreatePinnedToCore(audio_loop_task, "audio_loop", 6 * 1024, NULL, 4, NULL, 1);
   xTaskCreatePinnedToCore(rtc_read_task, "getDateTimeTask", 3 * 1024, NULL, 3, NULL, 1);
   xTaskCreatePinnedToCore(button_input_task, "buttonInputTask", 2 * 1024, NULL, 2, NULL, 1);
-  xTaskCreatePinnedToCore(batt_level_read_task, "readBatteryLevel", 2 * 1024, NULL, 1, NULL, 1);
+  xTaskCreatePinnedToCore(batt_level_read_task, "readBatteryLevel", 4 * 1024, NULL, 1, NULL, 1);
   
 
   xTaskCreatePinnedToCore(scan_music_task, "SD_Scan_Task", 6 * 1024, NULL, 1, NULL, 1);(create and delete)
@@ -18,6 +18,8 @@ CORE 0:
   xTaskCreatePinnedToCore(WAVESHARE_349_lvgl_port_task, "LVGL", 6 * 1024, NULL, 5, NULL, 0); // Run Core 0
   xTaskCreatePinnedToCore(wifi_connect_task, "wifi_connect_task", 6 * 1024, NULL, 1, &wifiTask, 0);(create and delete)
 */
+#include "battery/battery.h"
+#include "power/power_guard.h"
 #include "file/file.h"
 #include "task_msg/task_msg.h"
 #include <LittleFS.h>
@@ -154,6 +156,11 @@ void batt_level_read_task(void *param) {
       bat_state = 0;
 
     log_d("[BATT_TASK] Vbat: %.2fV (%u%%) | State: %d,%d", vbat, (unsigned)pct, bat_state, last_state);
+
+    // Park the device before the pack is dragged flat. Charging is read from the
+    // voltage-trend state machine, not bsp_is_battery_charging(): that one also
+    // reports true for a resting full pack that is off the charger.
+    power_guard_tick(vbat, battery_charge_state() == BATT_CHARGE_CHARGING);
     if (bat_state != last_state) {
       last_state = bat_state;
       UIStatusPayload msg = {// prepare mesasge

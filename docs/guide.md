@@ -26,11 +26,33 @@ driving a 640×172 Waveshare 3.49" touch display. It provides:
 - **Nixie clock** with breathing backlight and compact `hh:mm` in deep idle
 - **Wi-Fi radio** streaming and web remote
 - **Torch** (backlight at 100%)
-- **ECO power saving**: CPU 240→80 MHz, Wi-Fi PS_MIN_MODEM when idle,
-  display buffer invalidation reduced from 3×/second to 1×/minute
+- **ECO power saving**: CPU 240→80 MHz once the radio is parked, the radio
+  switched off entirely after 2 min of clock-mode idle, display buffer
+  invalidation reduced from 3×/second to 1×/minute, and a low-pack economy cycle
+  (see the tiers below)
 
-Measured: ~121 mA in clock mode (~0.8 Ah cell → ~6.8 hours). A genuine
-18650 (~2.0 Ah) would run ~16.5 hours.
+Measured on the shipped ~1 Ah cell: ~97 mA average in clock mode (~6.8-7.8 h per
+charge). With the LG INR18650 MJ1 (3500 mAh) now fitted, the same load gives
+~40 h; measured average power is ~325 mW at the cell.
+
+### Power tiers, in the order they engage
+
+| Tier | Trigger | Effect |
+|---|---|---|
+| 0 | active | 240 MHz, user brightness, radio on |
+| 1 | screen-off timeout (Never/15/30/60 s, default 60 s) | clock screen re-enters breathing instead of powering off |
+| 2 | breathing cycle, 10 s | 5 s full black with IMU asleep, audio amp off, touch polling off, CPU 80 MHz once Wi-Fi is parked; 1.5 s fade-in, 2 s hold, 1.5 s fade-out |
+| 3 | 30 min without interaction | dark phase doubles, clock switches to compact `hh:mm` |
+| 4 | 2 min idle in clock mode | radio parked (`WIFI_OFF`); any touch restores 240 MHz + Wi-Fi for 2 min |
+| 5 | pack below `low_batt_v_mv` (default 3550 mV) and not charging — **off by default** | economy cycle: no bright hold, dark phase ×`low_batt_dark_x` |
+| 6 | pack at 3300 mV for a full minute (6 samples), not charging | the device blacks out and deep-sleeps; a 30 min timer wakes it only to look for a charger, and it re-sleeps until the pack is above 3450 mV |
+
+Tier 5 ships disabled on purpose: "20 %" is a voltage that depends on the SOC
+curve served by `battery_cal.php`, and that curve is still fitted to the previous
+pack. Fit the curve to the cell actually in the device, read off the voltage it
+calls 20 %, then set `low_batt_v_mv` and enable `low_batt_econ` (Web Remote
+`POST /api/power_profile`). Tier 6 needs no calibration — it is keyed on measured
+volts, well below the knee.
 
 ---
 
@@ -57,8 +79,11 @@ releases/         — published firmware binaries + catalogue
 ### Key power paths
 - **LittleFS label must be `spiffs`** for non-launcher builds (Wi-Fi
   credentials stored in `/wifi.json` on LittleFS)
-- **Wi-Fi PS_NONE only during streaming** (`ai_recording_active`, not
-  `mediaType==0`) — fixes ~55 mA idle penalty
+- **No Wi-Fi modem sleep at all**: on connect the firmware calls
+  `WiFi.setSleep(false)` + `esp_wifi_set_ps(WIFI_PS_NONE)` (`network.cpp`), and
+  `WIFI_PS_MIN_MODEM` appears nowhere. The saving comes from parking the radio
+  entirely (tier 4), not from a power-save mode. Earlier text here claimed
+  PS_MIN_MODEM when idle — that was never true of this build.
 - **Compact clock layout** hides seconds during deep-idle breathing,
   eliminating per-second full-frame invalidations
 

@@ -1,5 +1,27 @@
 ## Version history
 
+### Unreleased
+- **Low-pack guard (tier 6)**: a full minute (6 consecutive samples) at or below **3300 mV**
+  while discharging black the panel out and put the device into deep sleep. A
+  30-minute wake timer only looks for a charger; if the pack is still below
+  3450 mV the device goes straight back to sleep from `setup()` before LVGL, the
+  panel or the radio is brought up. Keyed on measured pack volts, not the
+  reported percentage, because the percentage still comes from a curve fitted to
+  the previous cell. Boots normally as soon as the pack is above the recovery
+  threshold (or after any real power-on/reset).
+- **Economy cycle (tier 5), shipped disabled**: below `low_batt_v_mv` (default
+  3550 mV) and off-charger, skip the bright hold and multiply the dark phase.
+  Disabled by default on purpose — the voltage that means "20 %" depends on the
+  SOC curve `battery_cal.php` serves, which is still fitted to the old pack. Fit
+  the curve, read the 20 % voltage off it, then set `low_batt_v_mv` and enable
+  `low_batt_econ` via Web Remote.
+- **Power profile API/settings**: `low_batt_econ`, `low_batt_v_mv`,
+  `low_batt_dark_x` added to the Web Remote power-profile JSON and POST args, and
+  persisted in NVS (`lb_econ`, `lb_vmv`, `lb_darkx`).
+- **Docs corrected**: `guide.md` claimed Wi-Fi `PS_MIN_MODEM` when idle; the
+  firmware sets `WIFI_PS_NONE` on connect and parks the radio instead. Also
+  updated the measured-current figures (97 mA / ~325 mW, not 121 mA).
+
 ### 2.7.0 (Nov 11th, 2026)
 - **LAN Devices app** (Main Menu, between AI VOICE and SYSTEM): Home Assistant discovery via mDNS, **username/password sign-in** (login flow; only a refresh token is stored), room-grouped device list from a single `/api/template` call, per-device toggles, per-server status, generic HTTP agents, and `lan ...` serial CLI.
 - **New menu tile** matching the other app cards (blue accent) and a **422 px sign-in keyboard** with taller key rows, a shorter bottom row, evenly spaced symbols layout and a show/hide-password eye button.
