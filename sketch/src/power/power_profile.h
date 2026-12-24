@@ -20,12 +20,15 @@ typedef struct {
     bool     gate_audio;      // Gate NS_MODE audio amp when dark/idle (default: true)
     bool     gate_sensors;    // Put IMU to sleep when dark (default: true)
 
-    // Tier 5 - economy cycle on a low pack. Held OFF by default: the threshold
-    // is a voltage, and the voltage that means "20 %" depends on the SOC curve
-    // served by battery_cal.php. Fit the curve to the MJ1 first, then set
-    // low_batt_v_mv to whatever that curve calls 20 % and flip the flag.
-    bool     low_batt_econ;   // Economy cycle below low_batt_v_mv (default: false)
-    uint16_t low_batt_v_mv;   // Economy entry threshold, pack millivolts (default: 3550)
+    // Tier 5 - economy cycle on a low pack. The threshold is a voltage, and the
+    // voltage that means "20 %" comes from the SOC curve battery_cal.php serves
+    // (never from the reported percentage, which is computed from that same
+    // curve). Set from the measured MJ1 discharge of 22-24 Dec 2026, whose
+    // curated 14-point table puts 20 % at 3.526 V: below that the bar holds the
+    // backlight off and doubles the dark phase, which is ~7.3 h of the run in
+    // the measured knee. Re-measure and re-point this if the cell changes.
+    bool     low_batt_econ;   // Economy cycle below low_batt_v_mv (default: true)
+    uint16_t low_batt_v_mv;   // Economy entry threshold, pack millivolts (default: 3526)
     uint8_t  low_batt_dark_x; // Dark-phase multiplier while in economy (default: 2)
 } power_profile_t;
 

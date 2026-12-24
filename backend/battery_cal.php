@@ -2,10 +2,14 @@
 /**
  * battery_cal.php - Dynamic Battery Discharge Calibration & Fleet Learning Service
  * 
- * Capabilities:
- * 1. Analyzes specific device telemetry table (TB_<ID>) for continuous discharge runs (>=70% capacity).
- * 2. If insufficient data for device, discovers up to 10 qualifying fleet tables and computes golden fleet average.
- * 3. Supports POST with raw discharge points to return fitted curve.
+ * Capabilities, in the order they are tried:
+ * 1. CURATED CURVE - an explicit, hand-checked table measured from one complete
+ *    discharge of a known cell (see $curated_curves). This is the only source
+ *    that maps a real 100% -> 0% run: the fits below all re-anchor a recorded
+ *    run onto the factory *LiPo* curve, which is a different cell entirely.
+ * 2. Analyzes specific device telemetry table (TB_<ID>) for continuous discharge runs (>=70% capacity).
+ * 3. If insufficient data for device, discovers up to 10 qualifying fleet tables and computes golden fleet average.
+ * 4. POST with raw discharge points to return a fitted curve.
  */
 
 require_once '/var/www/conf/db_connect.php';
@@ -20,6 +24,80 @@ $factory_curve = [
     'volts' => [4.065, 4.000, 3.970, 3.945, 3.930, 3.920, 3.910, 3.885, 3.840, 3.780, 3.735, 3.690, 3.500, 3.100],
     'pcts'  => [100, 95, 90, 85, 80, 70, 60, 50, 40, 30, 20, 10, 5, 0]
 ];
+
+/**
+ * CURATED CURVES - measured, not fitted.
+ *
+ * One entry per pack, keyed by its telemetry table. Each entry is the 14-point
+ * table read off a *single complete* discharge run: full pack off the charger
+ * down to the voltage at which the device actually stopped. Nothing here is
+ * extrapolated, anchored or rescaled - that is the whole point. The fits further
+ * down this file cannot produce this table: they re-anchor every recorded run
+ * onto $factory_curve (a LiPo shape) and pair it with a 3.10V "empty" floor,
+ * which for an 18650 understates the middle of the pack by up to 38 percentage
+ * points (it called 3.70V - half charge - "12%").
+ *
+ * Method (reproduce with the run's own telemetry rows):
+ *   - window: unplug instant -> last row before the brownout, one boot only;
+ *   - time axis: UPTIME_S (CREATED_AT repeats inside an upload batch, so it is
+ *     not a safe axis), 5-minute rows, 436 of them;
+ *   - smooth: 5-sample centred moving average, then pool-adjacent-violators so
+ *     the result is monotone non-increasing (the firmware validator demands it)
+ *     - RMS residual 5.3mV, max 42mV (a load-regime step, see 'loaded' below);
+ *   - state of charge: 100% at the unplug sample, 0% at the last sample (the
+ *     pack browned out there), linear in time = constant current, which the
+ *     5-minute activity counters support (screen dark 33%, 80MHz, Wi-Fi bursts).
+ *
+ * Fields:
+ *   volts/pcts        the served table
+ *   tentative_above_v everything at or above this voltage came from the surface
+ *                     charge relaxation in the first 20 minutes off the charger.
+ *                     Do not treat 100%/95% as capacity-accurate: if the pack was
+ *                     not truly full, the whole table shifts by ~3 points.
+ *   loaded            the load changed mid-run (screen fully dark + Wi-Fi held
+ *                     on from 00:58 IST on 24 Dec, volts stepped +57mV), so the
+ *                     tail below ~3.55V is good to +/-30mV rather than +/-5mV.
+ */
+$curated_curves = [
+    'TB_560FE247154E9DEA' => [
+        'volts' => [4.161, 4.026, 4.009, 3.977, 3.925, 3.852, 3.786, 3.697, 3.613, 3.577, 3.526, 3.391, 3.216, 2.783],
+        'pcts'  => [100, 95, 90, 85, 80, 70, 60, 50, 40, 30, 20, 10, 5, 0],
+        'cell'  => 'LG INR18650 MJ1 3500mAh',
+        'run_unplug_ist' => '2026-12-22 17:58:45',
+        'run_end_ist'    => '2026-12-24 06:13:38',
+        'run_hours'      => 36.25,
+        'tentative_above_v' => 4.053,
+        'loaded' => 'tail measured with the panel fully dark and Wi-Fi held on',
+        'source' => 'curated_run_2026_12_22',
+    ],
+];
+// Curated entries are served ONLY to the device that owns the table they were
+// measured on. A request without ?table= is the fleet-average endpoint used by
+// every other unit, and it must keep answering with the fleet fit below - an
+// MJ1 curve handed to a different cell would be the exact bug this file exists
+// to avoid. A second pack adds its own entry above.
+
+/** Emits a curated entry and exits. */
+function serve_curated_curve($entry, $table) {
+    echo json_encode([
+        'status' => 'ok',
+        'source' => $entry['source'],
+        'table'  => $table,
+        'cell'   => $entry['cell'],
+        'samples_analyzed' => 436,
+        'run_duration_min' => (int)round($entry['run_hours'] * 60),
+        'tentative_above_v' => $entry['tentative_above_v'],
+        'volts'  => $entry['volts'],
+        'pcts'   => $entry['pcts'],
+        'message' => sprintf(
+            'Curated calibration from one complete discharge (%s -> %s IST, %.2f h); '
+            . 'points above %.3fV are tentative',
+            $entry['run_unplug_ist'], $entry['run_end_ist'], $entry['run_hours'],
+            $entry['tentative_above_v']
+        ),
+    ], JSON_PRETTY_PRINT);
+    exit;
+}
 
 function sanitize_table_name($name) {
     if (preg_match('/^[A-Z0-9_]{3,30}$/', $name)) {
@@ -309,8 +387,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 try {
     $conn = db_connect();
 
-    // 1. Try Requested Device Table
+    // 0. Curated curve first - but only for the device that measured it. One
+    //    full discharge beats any re-anchored fit, and it is the only source
+    //    that knows this pack is an 18650 MJ1. No table, no curated answer.
     $clean_table = sanitize_table_name($target_table);
+    if (!empty($clean_table) && isset($curated_curves[$clean_table])) {
+        serve_curated_curve($curated_curves[$clean_table], $clean_table);
+    }
+
+    // 1. Try Requested Device Table
     if (!empty($clean_table)) {
         $stmt = @oci_parse($conn, "SELECT LOG_ID, CAPTURE_TIME, UPTIME_S, BATT_MV FROM {$clean_table} ORDER BY LOG_ID ASC");
         if ($stmt && @oci_execute($stmt)) {

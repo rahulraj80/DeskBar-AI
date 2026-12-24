@@ -18,8 +18,8 @@ static const power_profile_t DEFAULT_PROFILE = {
     .gate_wifi       = true,
     .gate_audio      = true,
     .gate_sensors    = true,
-    .low_batt_econ   = false,   // enable only once the MJ1 curve is fitted
-    .low_batt_v_mv   = 3550,    // placeholder: ~20 % once the curve exists
+    .low_batt_econ   = true,    // MJ1 curve fitted 2026-12-24 (curated run)
+    .low_batt_v_mv   = 3526,    // 20 % on the curated MJ1 curve (22-24 Dec run)
     .low_batt_dark_x = 2
 };
 
