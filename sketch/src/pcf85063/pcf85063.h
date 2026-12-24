@@ -34,6 +34,8 @@ struct RTC_DateTime {
 extern uint8_t infoPageIndex;
 
 extern RTC_DateTime now;
+// True when `now` holds a plausible date (year >= 2025, valid month/day).
+bool rtc_time_is_valid(void);
 extern const char *monthNames[];
 extern const char *weekdayNames[];
 
@@ -60,7 +62,8 @@ public:
   void fillTimeByString(const char time_string[] = __TIME__);
 #endif
 
-  void ntp_sync(int8_t utc_offset_hour,int8_t utc_offset_min);
+  // Returns true when SNTP answered and the RTC now holds a real date.
+  bool ntp_sync(int8_t utc_offset_hour,int8_t utc_offset_min);
 
 
 private:

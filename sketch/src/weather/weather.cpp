@@ -115,6 +115,9 @@ uint8_t offset_hour_index = 0;
 uint8_t offset_minute_index = 0;
 
 static TaskHandle_t weatherTask = NULL;
+// millis() of the last successful weather fetch that reached the panel; 0 =
+// nothing fetched since boot.
+static volatile uint32_t s_weather_last_ok_ms = 0;
 
 struct Weather_JSON { // all aqi data from json
   char state[64];
@@ -1008,11 +1011,27 @@ void updateWeatherPanelTask(void *parameter) {
       setWeatherPanelBgColor(data.code, isNight);
       lvgl_port_unlock();
     }
+    // Fresh data reached the panel: the beacon loop uses this to tell a real
+    // refresh from a fetch that failed and left the last reading standing.
+    s_weather_last_ok_ms = millis();
   UBaseType_t hwm = uxTaskGetStackHighWaterMark(NULL);
   log_d("{ Task stack remaining MIN: %u bytes }", hwm);
 
   weatherTask = NULL;
   vTaskDelete(NULL);
+}
+
+// True when the panel was filled from a real fetch within max_age_ms. A failed
+// fetch leaves the previous reading on screen, so "the labels are not empty" is
+// not evidence of success - only this timestamp is.
+bool weather_update_running(void) {
+  return weatherTask != NULL;
+}
+
+bool weather_panel_fresh(uint32_t max_age_ms) {
+  uint32_t t = s_weather_last_ok_ms;
+  if (t == 0) return false;
+  return (millis() - t) < max_age_ms;
 }
 
 // update weather panel function

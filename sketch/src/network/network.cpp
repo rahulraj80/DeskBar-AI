@@ -513,6 +513,84 @@ void wifiConnect() {
   if (wifiTaskHandle == NULL) xTaskCreatePinnedToCore(wifi_connect_task, "wifi_connect_task", 6 * 1024, NULL, 1, &wifiTaskHandle, 1);
 }
 
+// -----------------------------------------------------------------------------
+// Periodic network housekeeping: clock + weather
+// -----------------------------------------------------------------------------
+// Both used to happen exactly once, inside wifi_connect_task, with no retry:
+// one failed SNTP poll or one failed weather GET and the bar showed the wrong
+// date (telemetry logged "Uptime Ns") until someone opened the weather screen
+// by hand - 65 minutes on the 24 Dec boot. This worker is the retry, and it is
+// also the only scheduled refresh afterwards. It runs on its own task so the
+// beacon loop never blocks for the 30 s an SNTP poll can take.
+static volatile bool s_service_sync_running = false;
+
+bool net_service_sync_running(void) { return s_service_sync_running; }
+
+static void net_service_sync_worker(void *arg) {
+  // Radio up first: wifi_connect_task may have parked it, and a sync that gives
+  // up silently when the link is parked is how the clock stayed wrong.
+  if (WiFi.status() != WL_CONNECTED) {
+    if (WiFi.getMode() == WIFI_OFF) {
+      WiFi.mode(WIFI_STA);
+    }
+    WiFi.begin();
+    uint32_t t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && (millis() - t0 < 30000UL)) {
+      vTaskDelay(pdMS_TO_TICKS(200));
+    }
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    extern bool g_boot_ntp_synced;
+    const bool ok = rtc.ntp_sync(UTC_offset_hour[offset_hour_index],
+                                 UTC_offset_minute[offset_minute_index]);
+    if (ok) {
+      g_boot_ntp_synced = true;
+      // Push the fresh time straight to the on-screen clock instead of waiting
+      // for the next minute tick.
+      extern QueueHandle_t ui_status_queue;
+      if (ui_status_queue != NULL) {
+        UIStatusPayload clk_msg = {
+          .type = STATUS_UPDATE_CLOCK,
+          .hour = now.hour,
+          .minute = now.minute,
+          .second = now.second,
+          .year = now.year,
+          .month = now.month,
+          .dayOfMonth = now.dayOfMonth,
+          .dayOfWeek = now.dayOfWeek
+        };
+        xQueueSend(ui_status_queue, &clk_msg, 100);
+      }
+      log_i("[SVC] clock synced %02d:%02d (offset %+d:%02d)", now.hour, now.minute,
+            UTC_offset_hour[offset_hour_index], UTC_offset_minute[offset_minute_index]);
+    } else {
+      log_w("[SVC] clock sync failed - will retry");
+    }
+
+    // Weather runs on its own task and waits for the link itself; spawning it
+    // here keeps it in the same radio window as the clock sync and the
+    // telemetry flush that follows on the next beacon tick.
+    updateWeatherPanel();
+  } else {
+    log_w("[SVC] no link after 30 s - skipping clock/weather sync");
+  }
+
+  s_service_sync_running = false;
+  vTaskDelete(NULL);
+}
+
+bool net_service_sync_async(void) {
+  if (s_service_sync_running) return false;
+  s_service_sync_running = true;
+  if (xTaskCreatePinnedToCore(net_service_sync_worker, "svc_sync", 6 * 1024, NULL, 1, NULL, 1) != pdPASS) {
+    s_service_sync_running = false;
+    log_e("[SVC] failed to start the clock/weather sync worker");
+    return false;
+  }
+  return true;
+}
+
 // sanitze JSON data by removing BOM and extraneous characters
 void sanitizeJson(char *buf) {
   // 1) strip BOM if present

@@ -350,9 +350,46 @@ void serial_debug_beacon_task(void *param) {
       telemetry_survey_tick_5s();
     }
 
-    // Flush batch every 5 minutes or when >= 5 records are buffered
+    // Clock + weather housekeeping. Both are fetched once inside
+    // wifi_connect_task with no retry, so a single failed SNTP poll or weather
+    // GET left the bar on the wrong date until someone opened the weather
+    // screen by hand (65 minutes on the 24 Dec boot, telemetry logging
+    // "Uptime Ns" the whole time). Retry hard while either is missing, then
+    // refresh every 3 hours on the same radio window as the telemetry flush.
+    static bool s_svc_sync_init = false;
+    static uint32_t s_last_svc_sync_ms = 0;
+    static uint32_t s_svc_retry_ms = SERVICE_SYNC_RETRY_MS;
+    if (!s_svc_sync_init) {
+      // Start the 3-hour clock now: wifi_connect_task does the first pass
+      // itself, and it is still associating at this point.
+      s_svc_sync_init = true;
+      s_last_svc_sync_ms = millis();
+    }
+    const bool clock_missing = !rtc_time_is_valid();
+    const bool weather_missing = !weather_panel_fresh(SERVICE_WEATHER_FRESH_MS);
+    const bool svc_missing = clock_missing || weather_missing;
+    const uint32_t svc_interval = svc_missing ? s_svc_retry_ms : SERVICE_SYNC_INTERVAL_MS;
+    if ((millis() - s_last_svc_sync_ms >= svc_interval) && wifiTaskHandle == NULL) {
+      if (net_service_sync_async()) {
+        s_last_svc_sync_ms = millis();
+        // Back off while it keeps failing, so an offline bar does not hold the
+        // radio up every two minutes for a whole discharge.
+        if (svc_missing) {
+          s_svc_retry_ms = (s_svc_retry_ms * 2 > SERVICE_SYNC_RETRY_MAX_MS)
+                               ? SERVICE_SYNC_RETRY_MAX_MS
+                               : s_svc_retry_ms * 2;
+        } else {
+          s_svc_retry_ms = SERVICE_SYNC_RETRY_MS;
+        }
+      }
+    }
+
+    // Flush batch every 5 minutes or when >= 5 records are buffered. Held back
+    // while the clock/weather worker owns the radio, so the three requests go
+    // out one after another instead of competing for the same TLS buffers.
     if ((millis() - last_telemetry_flush >= 300000 || telemetry_get_buffered_count() >= 5) &&
         !ai_recording_active && !ai_upload_in_progress &&
+        !net_service_sync_running() &&
         (secrets_has_cloud_consent() || secrets_has_custom_ini())) {
       last_telemetry_flush = millis();
 

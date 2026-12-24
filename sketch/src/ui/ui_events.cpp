@@ -414,8 +414,11 @@ void lvgl_wifi_check_cb(lv_timer_t *t) {
   // Keep the Settings -> Wi-Fi panel in sync with the live WiFi stack.
   uiRefreshWifiPanel();
 
-  // If telemetry burst upload is in progress, do not disconnect Wi-Fi
-  if (telemetry_is_flushing()) return;
+  // Do not disconnect Wi-Fi while a burst upload or the clock/weather sync owns
+  // it: yanking the link mid-poll is how a sync silently fails, and the sync is
+  // what keeps the on-screen date right. Parking resumes on the next tick after
+  // the last of them finishes.
+  if (telemetry_is_flushing() || net_service_sync_running() || weather_update_running()) return;
 
   // Keep Wi-Fi up continuously only while the pack is genuinely charging
   // (rising rail). bsp_is_battery_charging() also reports BATT_CHARGE_FULL —
@@ -1763,7 +1766,7 @@ void updateInfoPanel(uint8_t pages) {
     enter_clock_breathing();
     break;
   }
-  case 1: { // weather / climate (Page 1)
+  case 1: { // CLOCK card: clock + weather (Page 1)
     if (clock_face_active) exit_clock_breathing();
     lv_obj_clear_flag(ui_Info_Panel_Weather, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(ui_Info_Panel_Clock, LV_OBJ_FLAG_HIDDEN);

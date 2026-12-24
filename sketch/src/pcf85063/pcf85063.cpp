@@ -226,7 +226,16 @@ uint8_t PCF85063::ReadReg(uint8_t reg) {
 }
 
 //sync ntp server to rtc
-void PCF85063::ntp_sync(int8_t utc_offset_hour,int8_t utc_offset_min) {
+// Returns true when the RTC (and the in-memory `now`) hold a real date.
+//
+// Two things made the clock stay wrong for the whole of a boot until someone
+// opened the weather screen:
+//   1. configTime() was called on *every* attempt. It restarts SNTP, so each
+//      retry threw away the previous attempt's progress and re-armed the poll -
+//      a retry loop written that way can fail forever on a slow DNS answer.
+//   2. There was no retry loop around it at all: one 15 s window at boot, then
+//      silence. See net_service_sync_async() for the retry/3-hourly schedule.
+bool PCF85063::ntp_sync(int8_t utc_offset_hour,int8_t utc_offset_min) {
   stopClock();
   int32_t UTC_OFFSET = 0;
   if (utc_offset_hour < -12 || utc_offset_hour > 14) {
@@ -234,13 +243,21 @@ void PCF85063::ntp_sync(int8_t utc_offset_hour,int8_t utc_offset_min) {
   } else {
     UTC_OFFSET = (3600 * utc_offset_hour) + (60 * utc_offset_min);
   }
-  
-  // Configure resilient fallback NTP servers
-  configTime(UTC_OFFSET, 0, "pool.ntp.org", "time.google.com", "time.cloudflare.com");
+
+  // (Re)configure SNTP only when the offset actually changes, so a retry keeps
+  // the sync that is already in flight instead of restarting it.
+  static int32_t s_configured_offset = INT32_MIN;
+  if (s_configured_offset != UTC_OFFSET) {
+    configTime(UTC_OFFSET, 0, "pool.ntp.org", "time.google.com", "time.cloudflare.com");
+    s_configured_offset = UTC_OFFSET;
+  }
 
   struct tm timeinfo;
   bool synced = false;
-  for (int retry = 0; retry < 10; retry++) {
+  // 30 s: a cold SNTP poll after a Wi-Fi burst can take longer than the 15 s the
+  // first cut allowed, and the caller no longer has to give up and wait for the
+  // next 3-hourly tick.
+  for (int retry = 0; retry < 30; retry++) {
     if (getLocalTime(&timeinfo, 1000)) {
       synced = true;
       break;
@@ -275,6 +292,16 @@ void PCF85063::ntp_sync(int8_t utc_offset_hour,int8_t utc_offset_min) {
     log_w("[NTP] Unable to sync with NTP servers! RTC retained previous state.");
   }
   startClock();
+  return synced;
+}
+
+// True when `now` holds a plausible date. The RTC keeps running through a
+// brownout only if its backup stays powered; after a deep discharge it comes up
+// with year 0 (or 00), which is what made telemetry log "Uptime 3904s" instead
+// of a timestamp for the first 65 minutes of the 24 Dec boot.
+bool rtc_time_is_valid(void) {
+  return (now.year >= 25 && now.year <= 99 && now.month >= 1 && now.month <= 12 &&
+          now.dayOfMonth >= 1 && now.dayOfMonth <= 31);
 }
 
 //-------------- helper function for RTC--------------------------------
