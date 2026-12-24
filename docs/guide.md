@@ -31,9 +31,11 @@ driving a 640×172 Waveshare 3.49" touch display. It provides:
   invalidation reduced from 3×/second to 1×/minute, and a low-pack economy cycle
   (see the tiers below)
 
-Measured on the shipped ~1 Ah cell: ~97 mA average in clock mode (~6.8-7.8 h per
-charge). With the LG INR18650 MJ1 (3500 mAh) now fitted, the same load gives
-~40 h; measured average power is ~325 mW at the cell.
+Measured on the LG INR18650 MJ1 (3500 mAh) now fitted: **36.2 h from unplug to
+brownout** (22 Dec 17:58 -> 24 Dec 06:13 IST, 4.161 V -> 2.754 V), i.e. ~96 mA /
+~356 mW average at the cell, ~13 Wh. The earlier ~40 h figure was an
+extrapolation from a flat plateau; the measured run is the number to quote. On
+the shipped ~1 Ah cell the same load gave ~6.8-7.8 h.
 
 ### Power tiers, in the order they engage
 
@@ -44,15 +46,42 @@ charge). With the LG INR18650 MJ1 (3500 mAh) now fitted, the same load gives
 | 2 | breathing cycle, 10 s | 5 s full black with IMU asleep, audio amp off, touch polling off, CPU 80 MHz once Wi-Fi is parked; 1.5 s fade-in, 2 s hold, 1.5 s fade-out |
 | 3 | 30 min without interaction | dark phase doubles, clock switches to compact `hh:mm` |
 | 4 | 2 min idle in clock mode | radio parked (`WIFI_OFF`); any touch restores 240 MHz + Wi-Fi for 2 min |
-| 5 | pack below `low_batt_v_mv` (default 3550 mV) and not charging — **off by default** | economy cycle: no bright hold, dark phase ×`low_batt_dark_x` |
+| 5 | pack below `low_batt_v_mv` and not charging (default **3526 mV** = 20 % on the measured MJ1 curve) | economy cycle: no bright hold, dark phase ×`low_batt_dark_x` |
 | 6 | pack at 3300 mV for a full minute (6 samples), not charging | the device blacks out and deep-sleeps; a 30 min timer wakes it only to look for a charger, and it re-sleeps until the pack is above 3450 mV |
 
-Tier 5 ships disabled on purpose: "20 %" is a voltage that depends on the SOC
-curve served by `battery_cal.php`, and that curve is still fitted to the previous
-pack. Fit the curve to the cell actually in the device, read off the voltage it
-calls 20 %, then set `low_batt_v_mv` and enable `low_batt_econ` (Web Remote
-`POST /api/power_profile`). Tier 6 needs no calibration — it is keyed on measured
-volts, well below the knee.
+Tier 5's threshold is a **voltage**, never the reported percentage: that percentage
+is itself computed from the SOC curve `battery_cal.php` serves. The default
+(3526 mV) is the 20 % point of the measured MJ1 discharge, so it is only correct
+while the device is being served that curve — a different cell means re-measuring
+and re-pointing `low_batt_v_mv` (Web Remote `POST /api/power_profile`, or
+`lb_vmv` in NVS). Tier 6 needs no calibration: it is keyed on measured volts.
+
+What the tiers cost, from the same measured run: 3.30 V (tier 6) is **6.3 %** of
+the pack — about 2.3 h of runtime left, so parking there spends ~6 % of the
+capacity to stay out of the deep-discharge knee. The knee starts well above it,
+around 3.50-3.55 V (45-65 mV/h, against 12-26 mV/h on the plateau), so 3.30 V is
+past the knee by design rather than at its start.
+
+### Clock and weather sync
+
+| When | What |
+|---|---|
+| boot, as soon as the link comes up | SNTP -> RTC, then a weather fetch; both retried by the beacon loop every 2 min (backing off to 30 min) until the clock reads a real date and the panel holds a fetch from this boot |
+| every 3 h | the same pair again, in the telemetry flush's radio window |
+| Nixie clock / weather page | unchanged: the page's own 15 min refresh while it is on screen |
+
+Both were single-shot inside the Wi-Fi connect path before, so one failed SNTP
+poll or weather GET left the bar on `Uptime 3904s` until someone opened the
+weather page by hand — 65 minutes on the 24 Dec boot. Two details made that
+failure sticky: `configTime()` was called on every attempt (it restarts SNTP, so
+each retry threw away the previous attempt), and there was no second attempt at
+all. `configTime()` now runs only when the UTC offset changes, the poll window is
+30 s, and the beacon loop owns the retry/refresh schedule.
+
+The sync does **not** defeat the power tiers: `lvgl_wifi_check_cb()` already
+refuses to park the radio while a telemetry burst is in flight, and it now
+refuses for the sync and the weather fetch too — and parks again on the next tick
+once they finish. Cost is one radio window per 3 h, not a link that stays up.
 
 ---
 

@@ -12,11 +12,12 @@ DeskBar AI transforms the Waveshare ESP32-S3-Touch-LCD-3.49 into a responsive, a
                       Swipe UP (↑)
                              ▼
                 [ MAIN MENU CAROUSEL ] (ui_Screen_MainMenu)
-       [CLIMATE]  [RADIO]  [MUSIC]  [AI VOICE]  [LAN DEVICES]  [SYSTEM]  [SETTINGS]
+        [CLOCK]   [RADIO]  [MUSIC]  [AI VOICE]  [LAN DEVICES]  [SYSTEM]  [SETTINGS]
           │          │        │         │            │            │          │
           ▼          ▼        ▼         ▼            ▼            ▼          ▼
-       Weather     Radio    Player  AI Voice   Home Assistant  Utility   Settings
-       Screen     Screen    Screen   Screen    device list     Screen    Overlay
+       Clock &     Radio    Player  AI Voice   Home Assistant  Utility   Settings
+       Weather     Screen   Screen   Screen    device list     Screen    Overlay
+       Screen
 ```
 
 ### From Clock / Weather / Alarm Panels (`ui_Screen_Info`):
@@ -25,7 +26,7 @@ DeskBar AI transforms the Waveshare ESP32-S3-Touch-LCD-3.49 into a responsive, a
 - **Tap Screen**: Wakes display from ambient breathing mode to full configured active brightness.
 
 ### From Main Menu Carousel (`ui_Screen_MainMenu`):
-- **Drag Left / Right ($\leftarrow / \rightarrow$)**: Smoothly pan across the 7 neon application cards: **CLIMATE**, **RADIO**, **MUSIC**, **AI VOICE**, **LAN DEVICES**, **SYSTEM**, and **SETTINGS**.
+- **Drag Left / Right ($\leftarrow / \rightarrow$)**: Smoothly pan across the 7 neon application cards: **CLOCK**, **RADIO**, **MUSIC**, **AI VOICE**, **LAN DEVICES**, **SYSTEM**, and **SETTINGS**.
 - **Tap Any Card**: Launch that application immediately.
 - **Swipe Down ($\downarrow$)**: Quick return to the ambient Nixie Clock face.
 

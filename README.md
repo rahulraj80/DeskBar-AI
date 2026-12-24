@@ -74,7 +74,7 @@ DeskBar AI runs on the 3.49-inch capacitive touch screen development board power
         <small>
           <b>Neon Card-Based Navigation Hub</b><br>
           • <b>Ultra-Crisp 640×172 Carousel</b>: Horizontal swipe launcher featuring 7 custom neon application cards.<br>
-          • <b>Visual Categories</b>: <b>CLIMATE</b> (Cyan), <b>RADIO</b> (Pink), <b>MUSIC</b> (Purple), <b>AI VOICE</b> (Emerald), <b>LAN DEVICES</b> (Blue), <b>SYSTEM</b> (Gold), and <b>SETTINGS</b> (Slate).<br>
+          • <b>Visual Categories</b>: <b>CLOCK</b> (Cyan), <b>RADIO</b> (Pink), <b>MUSIC</b> (Purple), <b>AI VOICE</b> (Emerald), <b>LAN DEVICES</b> (Blue), <b>SYSTEM</b> (Gold), and <b>SETTINGS</b> (Slate).<br>
           • <b>Ambient Audio Breathing</b>: Active card pulses gently in rhythm with background playback.<br>
           • <b>Inertial Touch Scrolling</b>: Responsive touch drag with snappy center-screen snapping.
         </small>
