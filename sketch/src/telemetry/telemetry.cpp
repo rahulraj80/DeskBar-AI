@@ -222,7 +222,11 @@ static void telemetry_worker_task(void *pvParameters) {
 
         if (WiFi.status() != WL_CONNECTED) {
             log_w("[TELEMETRY] Burst Wi-Fi reconnect timed out (8s), retaining %d records", telemetry_count);
-            if (was_wifi_off && clock_face_active && battery_charge_state() != BATT_CHARGE_CHARGING &&
+            // Re-park with the same predicate the park timer uses: the clock
+            // breathing OR a locked screen. Keyed on clock_face_active alone, a
+            // failed burst on a locked non-clock screen left the radio up until
+            // the next successful flush.
+            if (was_wifi_off && (clock_face_active || BL_OFF) && battery_charge_state() != BATT_CHARGE_CHARGING &&
                 (g_last_user_interaction_ms == 0 || millis() - g_last_user_interaction_ms >= 120000UL)) {
                 WiFi.disconnect(true);
                 WiFi.mode(WIFI_OFF);
@@ -322,7 +326,7 @@ static void telemetry_worker_task(void *pvParameters) {
     // 3. User has not interacted within last 2 minutes
     // 4. Audio is not playing
     // 5. Clock face is active
-    if (was_wifi_off && clock_face_active && (!audio.isRunning() || mediaType >= 2) &&
+    if (was_wifi_off && (clock_face_active || BL_OFF) && (!audio.isRunning() || mediaType >= 2) &&
         battery_charge_state() != BATT_CHARGE_CHARGING &&
         (g_last_user_interaction_ms == 0 || millis() - g_last_user_interaction_ms >= 120000UL)) {
         WiFi.disconnect(true);

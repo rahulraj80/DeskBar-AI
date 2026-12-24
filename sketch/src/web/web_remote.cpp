@@ -883,16 +883,19 @@ static void handle_power_profile_post() {
 }
 
 static void handle_battery_sync_cal() {
-    bool ok = battery_sync_from_cloud(NULL);
-    if (ok) {
-        if (lvgl_port_lock(500)) {
-            ui_power_profile_refresh();
-            lvgl_port_unlock();
-        }
-        handle_power_profile_get();
-    } else {
-        server.send(500, "application/json", "{\"status\":\"error\",\"message\":\"Failed to sync battery curve from cloud\"}");
+    // Never run the pull inline: the TLS handshake plus the JSON parse need
+    // ~8 KB of stack, and this handler runs on the 8 KB web task, so an inline
+    // pull is a stack overflow waiting for a large certificate chain — and it
+    // blocks every other request for the whole handshake. battery_sync_worker()
+    // owns its own 10 KB task and wakes the radio itself. The client polls
+    // /api/power_profile for the result.
+    if (!battery_sync_from_cloud_async()) {
+        server.send(409, "application/json",
+                    "{\"status\":\"busy\",\"message\":\"A calibration sync is already running\"}");
+        return;
     }
+    server.send(202, "application/json",
+                "{\"status\":\"syncing\",\"message\":\"Calibration pull started\"}");
 }
 
 void web_remote_init(void) {

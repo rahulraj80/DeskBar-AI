@@ -45,9 +45,32 @@ the shipped ~1 Ah cell the same load gave ~6.8-7.8 h.
 | 1 | screen-off timeout (Never/15/30/60 s, default 60 s) | clock screen re-enters breathing instead of powering off |
 | 2 | breathing cycle, 10 s | 5 s full black with IMU asleep, audio amp off, touch polling off, CPU 80 MHz once Wi-Fi is parked; 1.5 s fade-in, 2 s hold, 1.5 s fade-out |
 | 3 | 30 min without interaction | dark phase doubles, clock switches to compact `hh:mm` |
-| 4 | 2 min idle in clock mode | radio parked (`WIFI_OFF`); any touch restores 240 MHz + Wi-Fi for 2 min |
+| 4 | 2 min idle on a **parked screen** — clock breathing, or a screen the boot-button task has locked | radio parked (`WIFI_OFF`); any touch restores 240 MHz + Wi-Fi for 2 min |
 | 5 | pack below `low_batt_v_mv` and not charging (default **3526 mV** = 20 % on the measured MJ1 curve) | economy cycle: no bright hold, dark phase ×`low_batt_dark_x` |
 | 6 | pack at 3300 mV for a full minute (6 samples), not charging | the device blacks out and deep-sleeps; a 30 min timer wakes it only to look for a charger, and it re-sleeps until the pack is above 3450 mV |
+
+Tiers 2 and 4 are keyed on the panel being parked, not on the clock face: a
+screen the boot-button task locks after `SCREEN_OFF_DELAY` (any screen that is
+not the clock) is the same state as the clock's dark phase, and it used to be
+excluded from both — left at 240 MHz with the radio up for 5.25 h on
+24-25 Dec 2026, 89 mV/h against 18 mV/h healthy. Nothing is drawn while the
+panel is dark, so the CPU can drop and the radio can park; both savers clear on
+the next tick after a wake, before a frame is drawn.
+
+One detail decides where that lives: `lvgl_port_task` skips
+`lv_timer_handler()` entirely while `BL_OFF && !clock_face_active` — a locked
+non-clock screen runs no LVGL timers at all. So the parked-screen savers
+(`parked_screen_savers_tick()` in `ui_events.cpp`) are driven from
+`button_input_task`, the one task still running there, at 2 Hz; the LVGL park
+timer keeps using the same `radio_park_wanted()` predicate for the lit and
+breathing states.
+
+Touch wake is **edge-detected**, and a contact held past 30 s is treated as
+stuck and reported as released until the panel sees a genuine release. The
+panel's own report ("any reply with a point count of 1-4 is a press") plus an
+indev poll every 30 ms meant a stuck contact re-armed the wake path 33 times a
+second — the 3 h stretch at 164 mV/h on 24 Dec. A real tap still wakes the
+screen on the first edge, and an on-screen control is never held that long.
 
 Tier 5's threshold is a **voltage**, never the reported percentage: that percentage
 is itself computed from the SOC curve `battery_cal.php` serves. The default
@@ -77,6 +100,12 @@ failure sticky: `configTime()` was called on every attempt (it restarts SNTP, so
 each retry threw away the previous attempt), and there was no second attempt at
 all. `configTime()` now runs only when the UTC offset changes, the poll window is
 30 s, and the beacon loop owns the retry/refresh schedule.
+
+`POST /api/battery/sync_cal` starts that pull on its own 10 KB worker and answers
+`202` immediately (`409` if one is already running) instead of running the TLS
+handshake inside the 8 KB web task, where it both blocked the server for the
+whole handshake and left no stack headroom for a large certificate chain. The
+Power Profile button keeps its own worker, now at the same 10 KB.
 
 The sync does **not** defeat the power tiers: `lvgl_wifi_check_cb()` already
 refuses to park the radio while a telemetry burst is in flight, and it now

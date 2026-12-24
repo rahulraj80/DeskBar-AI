@@ -580,7 +580,21 @@ bool battery_sync_from_cloud(const char *table_override) {
     return false;
 }
 
+// One calibration pull at a time. Both the spawned worker below and the Power
+// Profile button's own worker take this slot, so the web endpoint, the beacon
+// retry, the UI button and the radio park all agree on whether a TLS pull is in
+// flight.
 static volatile bool s_sync_task_running = false;
+
+bool battery_sync_is_running(void) { return s_sync_task_running; }
+
+bool battery_sync_try_begin(void) {
+    if (s_sync_task_running) return false;
+    s_sync_task_running = true;
+    return true;
+}
+
+void battery_sync_end(void) { s_sync_task_running = false; }
 
 // The pull runs on its own task and brings the radio up itself: the power
 // profile parks Wi-Fi when the bar is idle, and a pull that silently refuses
@@ -606,8 +620,7 @@ static void battery_sync_worker(void *arg) {
 }
 
 bool battery_sync_from_cloud_async(void) {
-    if (s_sync_task_running) return false;
-    s_sync_task_running = true;
+    if (!battery_sync_try_begin()) return false;
     if (xTaskCreate(battery_sync_worker, "batt_cal", 10240, NULL, 2, NULL) != pdPASS) {
         s_sync_task_running = false;
         log_e("[BATT_CAL] Failed to start calibration worker");

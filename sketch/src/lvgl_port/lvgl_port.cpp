@@ -212,6 +212,20 @@ static bool s_sim_touch_active = false;
 static lv_point_t s_sim_touch_point = {0, 0};
 static uint32_t s_sim_touch_release_ms = 0;
 
+// A single contact held longer than this is not a gesture: LVGL's longest press
+// gesture is the long-press, ~1 s. Anything past it is a stuck panel.
+#define TOUCH_STUCK_MS 30000UL
+
+// Contact tracking for the edge detection below. A boolean, not a millis()
+// sentinel, because millis() legitimately returns 0.
+static bool     s_touch_in_contact = false;
+static uint32_t s_touch_contact_ms = 0;
+// Latched once a contact outlives TOUCH_STUCK_MS, and cleared only by a genuine
+// release. It deliberately survives a dark phase: while BL_OFF the panel is not
+// sampled at all, and re-arming there would let a permanently shorted digitizer
+// buy one full wake per lock/breathing cycle.
+static bool     s_touch_stuck = false;
+
 static bool s_sim_swipe_active = false;
 static lv_point_t s_sim_swipe_start = {0, 0};
 static lv_point_t s_sim_swipe_end = {0, 0};
@@ -274,6 +288,10 @@ static void WAVESHARE_349_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *da
   }
 
   if (BL_OFF) {
+    // Not sampled while the panel is dark. Forget when the contact started (it
+    // cannot be trusted across the gap, and the first tap after a wake must be
+    // honoured), but keep a stuck verdict latched - see s_touch_stuck.
+    s_touch_in_contact = false;
     data->state = LV_INDEV_STATE_REL;
     return;
   }
@@ -290,8 +308,39 @@ static void WAVESHARE_349_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *da
   // ESP_LOGD(TAG, "Raw Touch: %d - %d", pointX, pointY);
 
   if (buff[1] > 0 && buff[1] < 5) {
-    on_clock_interaction_wake();
-    data->state = LV_INDEV_STATE_PR;
+    // Wake on the release -> press edge only, and never for a contact that has
+    // been held past TOUCH_STUCK_MS.
+    //
+    // The panel reports "a point count of 1-4 is a press" and this callback runs
+    // on every LVGL indev poll (~30 ms). Waking unconditionally therefore made a
+    // contact that never releases - a strained digitizer, a stuck contact -
+    // reset SCREEN_OFF_TIMER, clear BL_OFF, drag the CPU back to 240 MHz and
+    // bring the radio up 33 times a second, so no idle timer could ever fire
+    // (measured 164 mV/h against 18 mV/h healthy, 02:43-05:43 IST on 24 Dec
+    // 2026). Edge detection alone is not enough either: the first press still
+    // enables touch polling, so a stuck contact is held off by reporting REL
+    // after TOUCH_STUCK_MS and re-arming only on a genuine release. An on-screen
+    // control is never held that long, so real touch is unaffected.
+    const uint32_t now_ms = millis();
+    const bool edge = !s_touch_in_contact;
+    if (edge) {
+      s_touch_in_contact = true;
+      s_touch_contact_ms = now_ms;
+    } else if (!s_touch_stuck && (now_ms - s_touch_contact_ms) >= TOUCH_STUCK_MS) {
+      s_touch_stuck = true;
+    }
+    if (edge && !s_touch_stuck) {
+      on_clock_interaction_wake();
+    }
+    data->state = s_touch_stuck ? LV_INDEV_STATE_REL : LV_INDEV_STATE_PR;
+    if (s_touch_stuck) {
+      static uint32_t s_stuck_log_ms = 0;
+      if (now_ms - s_stuck_log_ms >= 60000UL) {
+        s_stuck_log_ms = now_ms;
+        log_w("[TOUCH] contact held past %lus - treating as stuck, ignoring it until a release",
+              (unsigned long)(TOUCH_STUCK_MS / 1000UL));
+      }
+    }
 #if (Rotated != USER_DISP_ROT_NONO)
     if (pointX > WAVESHARE_349_LCD_V_RES) pointX = WAVESHARE_349_LCD_V_RES;
     if (pointY > WAVESHARE_349_LCD_H_RES) pointY = WAVESHARE_349_LCD_H_RES;
@@ -310,6 +359,10 @@ static void WAVESHARE_349_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *da
 #endif
 
   } else {
+    // Released. This is the only thing that clears a stuck verdict, so a jittery
+    // contact that keeps releasing cannot stay latched forever.
+    s_touch_in_contact = false;
+    s_touch_stuck = false;
     data->state = LV_INDEV_STATE_REL;
   }
 }

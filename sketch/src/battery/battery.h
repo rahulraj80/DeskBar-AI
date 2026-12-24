@@ -72,10 +72,18 @@ uint16_t battery_get_rolling_average_mv(void);
 
 // Dynamic Server-Assisted Battery Discharge Calibration
 bool battery_sync_from_cloud(const char *table_override);
-// Spawned variant for callers on small tasks (serial CLI, beacon loop): the
-// TLS handshake + JSON parse need ~8KB of stack, so the pull must not run
-// inline there. Returns false when offline or a sync is already in flight.
+// Spawned variant for callers on small tasks (serial CLI, beacon loop, web
+// handlers): the TLS handshake + JSON parse need ~8KB of stack, so the pull
+// must not run inline there. Returns false when a sync is already in flight.
 bool battery_sync_from_cloud_async(void);
+// True while any calibration pull is in flight - the spawned one or the Power
+// Profile button's own worker, so the power saver never parks the radio out
+// from under a handshake.
+bool battery_sync_is_running(void);
+// Reserve/release the single pull slot for a caller that runs the pull on its
+// own task. try_begin returns false when one is already in flight.
+bool battery_sync_try_begin(void);
+void battery_sync_end(void);
 const char* battery_get_cal_source(void);
 const char* battery_get_cal_source_label(void);
 const char* battery_get_cal_timestamp(void);

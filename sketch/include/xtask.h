@@ -34,6 +34,11 @@ CORE 0:
 #include "imu/imu_service.h"
 
 extern "C" void on_clock_boot_button_pressed(void);
+// Parked-screen savers (radio park + 80 MHz step) live here because this task is
+// the only thing still running once the screen is locked on a non-clock screen:
+// lvgl_port_task skips lv_timer_handler() while (BL_OFF && !clock_face_active),
+// so the LVGL park/breathing timers never tick there. Internally rate-limited.
+extern "C" void parked_screen_savers_tick(void);
 extern bool wifiEnable;
 extern bool wifi_need_connect;
 void wifiConnect();
@@ -115,6 +120,8 @@ void button_input_task(void *param) {
         screenPowerOff();
       }
     }
+
+    parked_screen_savers_tick();
 
     extern bool is_display_deep_black(void);
     if (BL_OFF || is_display_deep_black()) {

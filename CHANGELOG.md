@@ -1,6 +1,27 @@
 ## Version history
 
 ### Unreleased
+- **Touch wake is edge-detected, and a stuck contact can no longer hold the screen
+  awake**: `WAVESHARE_349_lvgl_touch_cb` called the wake path on *every* 30 ms
+  indev poll, so any contact that did not release reset `SCREEN_OFF_TIMER`,
+  cleared `BL_OFF`, restored 240 MHz and brought the radio up 33 times a second.
+  A 3 h phantom-contact stretch on 24 Dec measured 164 mV/h against 18 mV/h
+  healthy. Now only a release -> press edge wakes, and a contact held past 30 s
+  is reported as released until a genuine release re-arms it (no on-screen
+  control is held that long, so real touch is unchanged).
+- **A locked screen idles like the clock's dark phase**: the radio park and the
+  80 MHz CPU step were both gated on `clock_face_active`, so a screen locked by
+  the boot-button task on any non-clock screen kept 240 MHz and Wi-Fi up with the
+  panel dark — 89 mV/h for 5.25 h on 24 Dec. The park predicate
+  (`radio_park_wanted()`) is now shared, the condition is "panel parked"
+  (`clock_face_active || BL_OFF`), and because `lvgl_port_task` runs no LVGL
+  timers at all in that state the savers are ticked from `button_input_task`
+  (`parked_screen_savers_tick()`, 2 Hz). The telemetry burst's re-park after an
+  upload uses the same predicate.
+- **`POST /api/battery/sync_cal` no longer runs the TLS pull inline**: it starts
+  the existing 10 KB worker and answers `202` (`409` while one is running)
+  instead of blocking the 8 KB web task for the whole handshake. The Power
+  Profile button's worker moves to the same 10 KB stack.
 - **Telemetry now records the firmware version**: every row carries `fw_ver`
   (`TUNEBAR_VERSION_STR`) and `fw_build` (`TUNEBAR_BUILD_NUM`). Until now nothing
   in telemetry identified the image a unit was running — an OTA was only visible

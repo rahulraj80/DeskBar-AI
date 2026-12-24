@@ -145,6 +145,7 @@ static void sync_worker_task(void *pv) {
         }
         lvgl_port_unlock();
     }
+    battery_sync_end();
     s_is_syncing = false;
     vTaskDelete(NULL);
 }
@@ -152,6 +153,16 @@ static void sync_worker_task(void *pv) {
 static void on_sync_cal_click(lv_event_t * e) {
     SCREEN_OFF_TIMER = millis();
     if (s_is_syncing) return;
+    // One calibration pull at a time across the whole device: the same slot the
+    // spawned worker takes (beacon retry, web endpoint) and that the power saver
+    // checks before parking the radio.
+    if (!battery_sync_try_begin()) {
+        if (s_lbl_cal_status) {
+            lv_label_set_text(s_lbl_cal_status, "A calibration sync is already running.");
+            lv_obj_set_style_text_color(s_lbl_cal_status, lv_color_hex(0xFFAA00), 0);
+        }
+        return;
+    }
     s_is_syncing = true;
 
     // 1. Change button appearance to Syncing (warm amber)
@@ -170,13 +181,15 @@ static void on_sync_cal_click(lv_event_t * e) {
     BaseType_t res = xTaskCreatePinnedToCore(
         sync_worker_task,
         "cal_sync",
-        8192,
+        10240, // same as the batt_cal worker: TLS + JSON parse need ~8 KB, and
+               // 8 KB here left no headroom for a large certificate chain
         NULL,
         1,
         NULL,
         1
     );
     if (res != pdPASS) {
+        battery_sync_end();
         s_is_syncing = false;
         if (s_btn_sync_cal) {
             lv_obj_set_style_bg_color(s_btn_sync_cal, lv_color_hex(0x008855), 0);

@@ -209,9 +209,10 @@ void update_clock_breathing(void) {
   if (!clock_face_active) {
     if (now - s_last_active_sample_ms >= 10000UL) {
       uint16_t raw_adc = (uint16_t)battery_read_adc_mv_safe();
-      battery_accumulate_sample(raw_adc, true /* screen on */);
+      battery_accumulate_sample(raw_adc, !BL_OFF /* screen on */);
       s_last_active_sample_ms = now;
     }
+
 
     if (lv_scr_act() == ui_Screen_Info && infoPageIndex == 0) {
       if (SCREEN_OFF_DELAY == 0) return; // If screen off delay is Never (0), never re-engage breathing!
@@ -409,6 +410,61 @@ void update_clock_breathing(void) {
 //wifi monitor call back from timer
 extern bool telemetry_is_flushing(void);
 
+// ---- Parked-screen policy ---------------------------------------------------
+// One definition of "the radio may be switched off now", shared by the LVGL
+// park timer (clock breathing, lit screens) and parked_screen_savers_tick()
+// (a screen the boot-button task has locked, where the LVGL scheduler is
+// skipped and its timers never run at all).
+static bool radio_park_wanted(void) {
+  if (!power_profile_get()->gate_wifi) return false;
+  if (g_last_user_interaction_ms == 0) return false;
+  if (millis() - g_last_user_interaction_ms < 120000UL) return false;
+  if (battery_charge_state() == BATT_CHARGE_CHARGING) return false;
+  if (audio.isRunning() && mediaType < 2) return false;
+  if (millis() < WIFI_PARK_MIN_UPTIME_MS) return false;
+  if (!(g_boot_ntp_synced || millis() >= WIFI_PARK_MIN_UPTIME_MS)) return false;
+  if (telemetry_is_flushing() || net_service_sync_running() || weather_update_running()) return false;
+  // A calibration pull brings the radio up itself and then runs a TLS handshake:
+  // parking underneath it fails the handshake and it retries forever. This covers
+  // the spawned worker *and* the Power Profile button's worker (one slot).
+  if (battery_sync_is_running()) return false;
+  return true;
+}
+
+// Called from button_input_task every 10 ms (rate-limited to 2 Hz internally),
+// because that is the only thing still running on a screen the boot-button task
+// has locked: lvgl_port_task skips lv_timer_handler() whenever
+// (BL_OFF && !clock_face_active), so update_clock_breathing() and
+// lvgl_wifi_check_cb() - the clock-face savers - cannot run there. That state
+// held 240 MHz and a live radio with the panel dark for 5.25 h on 24 Dec 2026,
+// 89 mV/h against 18 mV/h healthy, which is why the savers are keyed on the
+// panel being parked and not on the clock face.
+extern "C" void parked_screen_savers_tick(void) {
+  static uint32_t s_last_ms = 0;
+  const uint32_t now = millis();
+  // 200 ms is the worst case a worker spends at 80 MHz between WiFi.begin() and
+  // this tick; the work itself is a handful of register reads.
+  if ((uint32_t)(now - s_last_ms) < 200UL) return;
+  s_last_ms = now;
+
+  const bool parked = BL_OFF && !clock_face_active;
+  // 80 MHz only with the radio genuinely parked AND nothing network-bound in
+  // flight: the ESP32-S3 Wi-Fi stack must not be starved, and a TLS handshake
+  // that starts while this tick has just dropped the clock is the same trap.
+  const bool net_busy = telemetry_is_flushing() || net_service_sync_running() ||
+                        weather_update_running() || battery_sync_is_running() ||
+                        ai_upload_in_progress;
+  clock_set_cpu_low(parked && !net_busy && !audio.isRunning() &&
+                    !ai_recording_active && WiFi.getMode() == WIFI_OFF);
+  if (!parked) return;
+
+  if (radio_park_wanted() && WiFi.getMode() != WIFI_OFF) {
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
+    log_i("[POWER] locked screen idle -> Wi-Fi gated OFF");
+  }
+}
+
 void lvgl_wifi_check_cb(lv_timer_t *t) {
 
   // Keep the Settings -> Wi-Fi panel in sync with the live WiFi stack.
@@ -444,16 +500,22 @@ void lvgl_wifi_check_cb(lv_timer_t *t) {
   // the boot association and the NTP sync, whatever the idle counter says.
   const bool uptime_ok   = millis() >= WIFI_PARK_MIN_UPTIME_MS;
   const bool ntp_settled = g_boot_ntp_synced || uptime_ok;
-  if (clock_face_active && uptime_ok && ntp_settled && (!audio.isRunning() || mediaType >= 2)) {
-    // If 2 mins of inactivity reached in clock mode, gate Wi-Fi OFF if enabled in power profile
-    if (power_profile_get()->gate_wifi && g_last_user_interaction_ms > 0 && (millis() - g_last_user_interaction_ms >= 120000UL)) {
-      if (WiFi.getMode() != WIFI_OFF) {
-        WiFi.disconnect(true);
-        WiFi.mode(WIFI_OFF);
-        log_i("[POWER] 2 min inactivity in clock mode -> Wi-Fi gated OFF");
-      }
-      return;
+  // The parked-screen condition is "the panel is dark OR the clock is
+  // breathing", not "the clock is breathing". The boot-button task locks the
+  // screen after SCREEN_OFF_DELAY on every screen that is not the clock
+  // (xtask.h), and while it was keyed on clock_face_active a device left on
+  // another screen kept the radio up and the CPU at 240 MHz with the panel
+  // dark for 5.25 h (89 mV/h against 18 mV/h healthy, 00:58-02:28 IST on
+  // 24 Dec 2026). BL_OFF is stable while the screen is locked, and any wake
+  // clears it and calls record_user_interaction(), which brings the radio back.
+  const bool screen_parked = clock_face_active || BL_OFF;
+  if (screen_parked && uptime_ok && ntp_settled && radio_park_wanted()) {
+    if (WiFi.getMode() != WIFI_OFF) {
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);
+      log_i("[POWER] 2 min inactivity on a parked screen -> Wi-Fi gated OFF");
     }
+    return;
   }
   if (wifiEnable) {//if enable
     if (WiFi.status() != WL_CONNECTED && wifiTaskHandle == NULL && WiFi.getMode() != WIFI_OFF) {//wifi disconnected
