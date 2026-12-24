@@ -500,7 +500,7 @@ void ui_Screen_MainMenu_screen_init(void)
     lv_obj_set_style_border_opa(ui_MainMenu_Panel_Menu, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     ui_MainMenu_Image_Information = lv_img_create(ui_MainMenu_Panel_Menu);
-    lv_img_set_src(ui_MainMenu_Image_Information, &ui_img_images_climate_png);
+    lv_img_set_src(ui_MainMenu_Image_Information, &ui_img_images_clock_png);
     lv_obj_set_width(ui_MainMenu_Image_Information, 136);
     lv_obj_set_height(ui_MainMenu_Image_Information, 146);
     lv_obj_set_x(ui_MainMenu_Image_Information, 12);

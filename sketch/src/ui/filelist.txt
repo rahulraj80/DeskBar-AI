@@ -10,7 +10,7 @@ images/ui_img_images_tunebar_banner_png.c
 images/ui_img_images_livestreaming_png.c
 images/ui_img_images_music_png.c
 images/ui_img_images_assistant_png.c
-images/ui_img_images_climate_png.c
+images/ui_img_images_clock_png.c
 images/ui_img_images_utility_png.c
 images/ui_img_images_settings_png.c
 images/ui_img_images_globe_png.c

@@ -54,7 +54,7 @@ LV_IMG_DECLARE(ui_img_images_music_png);    // assets/images/music.png
 LV_IMG_DECLARE(ui_img_music_local_png);     // assets/images/music_local.png
 LV_IMG_DECLARE(ui_img_music_lan_png);       // assets/images/music_lan.png
 LV_IMG_DECLARE(ui_img_images_assistant_png);    // assets/images/assistant.png
-LV_IMG_DECLARE(ui_img_images_climate_png);    // assets/images/climate.png
+LV_IMG_DECLARE(ui_img_images_clock_png);      // assets/menu_cards/clock_card.png
 LV_IMG_DECLARE(ui_img_images_utility_png);    // assets/images/utility.png
 LV_IMG_DECLARE(ui_img_images_settings_png);    // assets/images/settings.png
 LV_IMG_DECLARE(ui_img_images_globe_png);    // assets/images/globe.png
