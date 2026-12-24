@@ -14,6 +14,7 @@
 #include "../imu/imu_service.h"
 #include "../lvgl_port/lvgl_port.h"
 #include <time.h>
+#include "version.h"
 
 extern Audio audio;
 extern bool ai_recording_active;
@@ -134,6 +135,10 @@ void telemetry_collect_snapshot(void) {
     snap.audio_playing = audio.isRunning() ? 1 : 0;
     snap.screen_state = BL_OFF ? 0 : 1;
     snap.reset_reason = (uint8_t)esp_reset_reason();
+    // Constant for the life of the image, so copy it every snapshot rather than
+    // relying on it being set once at init.
+    snprintf(snap.fw_ver, sizeof(snap.fw_ver), "%s", TUNEBAR_VERSION_STR);
+    snap.fw_build = (uint16_t)TUNEBAR_BUILD_NUM;
 
     // 5-second survey counts
     snap.cpu_240m_cnt   = s_surv_cpu_240m;
@@ -251,10 +256,11 @@ static void telemetry_worker_task(void *pvParameters) {
         int written = snprintf(
             json_buf + offset,
             json_capacity - offset,
-            "%s{\"capture_time\":\"%s\",\"uptime_s\":%u,\"dram_free_kb\":%u,\"dram_used_pct\":%u,\"sram_total_kb\":%u,\"psram_free_kb\":%u,\"psram_used_pct\":%u,\"batt_mv\":%u,\"batt_pct\":%u,\"rssi\":%d,\"audio\":%u,\"screen\":%u,\"reset_reason\":%u,"
+            "%s{\"capture_time\":\"%s\",\"fw_ver\":\"%s\",\"fw_build\":%u,\"uptime_s\":%u,\"dram_free_kb\":%u,\"dram_used_pct\":%u,\"sram_total_kb\":%u,\"psram_free_kb\":%u,\"psram_used_pct\":%u,\"batt_mv\":%u,\"batt_pct\":%u,\"rssi\":%d,\"audio\":%u,\"screen\":%u,\"reset_reason\":%u,"
             "\"cpu_240m_cnt\":%u,\"cpu_160m_cnt\":%u,\"cpu_80m_cnt\":%u,\"cpu_low_cnt\":%u,\"bl_on_cnt\":%u,\"bl_dark_cnt\":%u,\"bl_boost_cnt\":%u,\"disp_30hz_cnt\":%u,\"disp_active_cnt\":%u,\"audio_active_cnt\":%u,\"audio_amp_cnt\":%u,\"mic_active_cnt\":%u,\"wifi_conn_cnt\":%u,\"wifi_off_cnt\":%u,\"imu_active_cnt\":%u,\"imu_sleep_cnt\":%u,\"user_active_cnt\":%u,\"breathing_cnt\":%u}",
             (i > 0 ? "," : ""),
-            s.capture_time, s.uptime_s, s.dram_free_kb, s.dram_used_pct, s.sram_total_kb,
+            s.capture_time, s.fw_ver, s.fw_build,
+            s.uptime_s, s.dram_free_kb, s.dram_used_pct, s.sram_total_kb,
             s.psram_free_kb, s.psram_used_pct, s.batt_mv, s.batt_pct, (int)s.rssi,
             s.audio_playing, s.screen_state, s.reset_reason,
             s.cpu_240m_cnt, s.cpu_160m_cnt, s.cpu_80m_cnt, s.cpu_low_cnt,

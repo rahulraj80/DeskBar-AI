@@ -16,6 +16,13 @@ struct TelemetrySnapshot {
     uint8_t  screen_state;
     uint8_t  reset_reason;
     char     capture_time[20]; // YYYY-MM-DD HH:MM:SS
+    // Firmware identity of the row that produced it. Without this there is no
+    // way to tell from telemetry which build a device is actually running -
+    // after an OTA you can see the reboot (uptime resets, RESET_REASON) but not
+    // whether the new image took. Ingest auto-adds FW_VER/FW_BUILD as columns,
+    // so old rows simply read NULL.
+    char     fw_ver[16];       // TUNEBAR_VERSION_STR, e.g. "2.8.1"
+    uint16_t fw_build;         // TUNEBAR_BUILD_NUM (monotonic commit count)
 
     // 5-second survey accumulators (0 - 60 count per 5-min cycle)
     uint8_t  cpu_240m_cnt;

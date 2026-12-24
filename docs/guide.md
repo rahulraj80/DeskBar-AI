@@ -699,6 +699,14 @@ ESP32-S3 over USB-CDC and drops the UI back to the clock.
   `telemetry_flush_batch()` now proceeds whenever Wi-Fi is actually
   connected, even if the `wifiEnable` setting is false. Verify with
   `telemetry` (buffered count) and `telemetry flush` from the serial CLI.
+- **Which build is on the device?** Every telemetry row now carries `fw_ver`
+  (e.g. `2.9.0`) and `fw_build` (the monotonic commit count), so a row is
+  self-describing. Before this there was no way to tell from telemetry which
+  image a unit was running: an OTA shows up only as an uptime reset plus a
+  `reset_reason`, and `TB_DEVICE_AUTH.fw` is a dead placeholder filled with the
+  literal string `telemetry`. The ingest (`myapi.php`) auto-adds the `FW_VER` /
+  `FW_BUILD` columns on the first batch, so rows logged before this build simply
+  read NULL.
 - **Device resets on serial port open**: pyserial defaults to DTR=True which
   triggers the ESP32-S3 `rst:0x15 USB_UART_CHIP_RESET` on /dev/ttyACM0.
   Open the port with `DTR=False` (see `tools/deskbar_serial.py`) before

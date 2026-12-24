@@ -1,6 +1,12 @@
 ## Version history
 
 ### Unreleased
+- **Telemetry now records the firmware version**: every row carries `fw_ver`
+  (`TUNEBAR_VERSION_STR`) and `fw_build` (`TUNEBAR_BUILD_NUM`). Until now nothing
+  in telemetry identified the image a unit was running — an OTA was only visible
+  as an uptime reset, and `TB_DEVICE_AUTH.fw` is filled with the literal string
+  `telemetry`. The ingest auto-adds the `FW_VER`/`FW_BUILD` columns, so older
+  rows read NULL.
 - **Low-pack guard (tier 6)**: a full minute (6 consecutive samples) at or below **3300 mV**
   while discharging black the panel out and put the device into deep sleep. A
   30-minute wake timer only looks for a charger; if the pack is still below
