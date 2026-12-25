@@ -671,12 +671,20 @@ every main-menu tile is a PNG compiled into flash (`sketch/src/ui/images/*.c`), 
 card's label cannot be changed by editing a string — regenerate the asset
 (`assets/menu_cards/make_clock_card.py` writes `clock_card.png`, which
 `ui_Screen_MainMenu.c` then points at). The framing cards in `assets/menu_cards/`
-are **not** generated from the SquareLine assets: `squareline/tune_bar.spj` still
-carries an `assets/images/climate.png` reference, and that file is a 150x150
-illustration, not the 136x146 framed card. So a re-export would not reproduce the
-CLIMATE card pixel for pixel, but it would still **revert the rename** — the
-exported symbol would be a climate asset and `ui_img_images_clock_png` would
-disappear from the tree. Nothing in 2.8.0 or 2.8.1 touched the `.spj`.
+are **not** generated from the SquareLine assets: The design source is kept in step: `squareline/tune_bar.spj`
+points at `assets/images/clock.png` (the same art as
+`assets/menu_cards/clock_card.png`, at its natural 136x146 size like the other
+assets in that folder) and the old `climate.png` is gone, so a SquareLine
+re-export now regenerates a clock asset instead of reverting the rename. Older
+copies of the `.spj` carried `assets/images/climate.png` — a 150x150
+illustration, not this framed card — which is exactly how a re-export used to put
+a climate asset back and drop `ui_img_images_clock_png` from the tree. The
+pre-build step `tools/check_ui_cards.py` now fails the build if any climate
+asset reference reappears in `src/ui/` or in the `.spj`, if
+`squareline/assets/images/clock.png` is missing, or if the Information card stops
+pointing at `ui_img_images_clock_png`. Changing this card means running
+`assets/menu_cards/make_clock_card.py`, copying the PNG to both places, and
+letting the guard confirm it.
 If a device shows CLIMATE on firmware that should say CLOCK, it is running an
 image built before `657167f` (v2.8.0 is Build #300 / `850ea73`, v2.7.0 is
 #285 / `d098b4a`); the OTA overview's *Current Build* line is the running

@@ -1,6 +1,14 @@
 ## Version history
 
 ### Unreleased
+
+- **Build guard for the menu cards** (tooling only, no binary change):
+  `tools/check_ui_cards.py` runs before every build and fails if a climate asset
+  reference reappears in `src/ui/` or in `squareline/tune_bar.spj`, if the design
+  asset `squareline/assets/images/clock.png` is missing, or if the Information
+  card stops pointing at `ui_img_images_clock_png`. The SquareLine project now
+  references `clock.png` (same art as the compiled card) instead of the old
+  `climate.png`, so a re-export can no longer rename the card back.
 - **Touch wake is edge-detected, and a stuck contact can no longer hold the screen
   awake**: `WAVESHARE_349_lvgl_touch_cb` called the wake path on *every* 30 ms
   indev poll, so any contact that did not release reset `SCREEN_OFF_TIMER`,
