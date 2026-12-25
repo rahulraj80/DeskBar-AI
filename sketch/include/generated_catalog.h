@@ -14,17 +14,24 @@ struct CatalogItem {
   uint32_t size_bytes;
 };
 
-#define GENERATED_CATALOG_COUNT 2
+#define GENERATED_CATALOG_COUNT 3
 
-static const CatalogItem s_generated_catalog[2] = {
-  // [0] v2.8.2
+static const CatalogItem s_generated_catalog[3] = {
+  // [0] v2.8.3
+  {
+    "v2.8.3", "PATCH", 0x00FF88, "Dec 25, 2026", "4.01 MB",
+    "• Refuse to install the running build or an older one from the OTA list",
+    "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.3.bin",
+    4200000
+  },
+  // [1] v2.8.2
   {
     "v2.8.2", "PATCH", 0x00FF88, "Dec 25, 2026", "3.15 MB",
     "• Consistent CLOCK card in the SquareLine source; drop the stale 2.7.0 row from the built-in OTA catalog",
     "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.2.bin",
     3304048
   },
-  // [1] v2.8.1
+  // [2] v2.8.1
   {
     "v2.8.1", "PATCH", 0x00FF88, "Dec 24, 2026", "3.15 MB",
     "• Idle a locked screen, edge-detect touch wake, move the calibration pull off the web task",
@@ -35,6 +42,7 @@ static const CatalogItem s_generated_catalog[2] = {
 
 static inline String get_generated_catalog_json(void) {
   String j = "{\"repo_id\":\"official\",\"releases\":[";
+  j += "{\"version\":\"2.8.3\",\"type\":\"patch\",\"build\":311,\"date\":\"Dec 25, 2026\",\"size\":\"4.01 MB\",\"size_bytes\":4200000,\"changelog\":\"• Refuse to install the running build or an older one from the OTA list\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.3.bin\"},";
   j += "{\"version\":\"2.8.2\",\"type\":\"patch\",\"build\":309,\"date\":\"Dec 25, 2026\",\"size\":\"3.15 MB\",\"size_bytes\":3304048,\"changelog\":\"• Consistent CLOCK card in the SquareLine source; drop the stale 2.7.0 row from the built-in OTA catalog\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.2.bin\"},";
   j += "{\"version\":\"2.8.1\",\"type\":\"patch\",\"build\":304,\"date\":\"Dec 24, 2026\",\"size\":\"3.15 MB\",\"size_bytes\":3304336,\"changelog\":\"• Idle a locked screen, edge-detect touch wake, move the calibration pull off the web task\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.1.bin\"}";
   j += "]}";
