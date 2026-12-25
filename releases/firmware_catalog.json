@@ -9,7 +9,7 @@
       "title": "DeskBar AI v2.8.2: Consistent CLOCK card in the SquareLine source; drop the stale 2.7.0 row from the built-in OTA catalog",
       "changelog": "\u2022 Consistent CLOCK card in the SquareLine source; drop the stale 2.7.0 row from the built-in OTA catalog",
       "url": "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.2.bin",
-      "size": 4200000
+      "size": 3304048
     },
     {
       "version": "2.8.1",
@@ -20,16 +20,6 @@
       "changelog": "\u2022 Idle a locked screen, edge-detect touch wake, move the calibration pull off the web task",
       "url": "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.1.bin",
       "size": 3304336
-    },
-    {
-      "version": "2.8.0",
-      "type": "minor",
-      "build": 300,
-      "date": "Dec 24, 2026",
-      "title": "DeskBar AI v2.8.0: MJ1 battery calibration; 3-hourly clock/weather sync; CLOCK card",
-      "changelog": "\u2022 MJ1 battery calibration; 3-hourly clock/weather sync; CLOCK card",
-      "url": "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.0.bin",
-      "size": 3301632
     }
   ]
 }
