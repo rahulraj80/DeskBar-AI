@@ -666,6 +666,18 @@ directly on the CLI task overflowed the stack canary.
 
 **Reboot diagnostics (`src/diag/boot_info`):** RTC_NOINIT memory keeps the boot count, uptime and last action across soft resets; at boot they are snapshotted (the live copies are overwritten while running — the old `crashlog` reported the current uptime, not the one before the crash). Exposed in `status`, `version`, `crashlog` (flags `<- CRASH` for panic/watchdog/brownout), `/api/status` (`fw_*`, `boot_count`, `reset_reason`, `last_reset_crash`, `prior_uptime_s`, `prior_action`) and the web remote's telemetry card (header `v<ver> #<build> · Up …`, keep `text-transform:none` there; Boot / Last Reset tile turns amber with ⚠ after a crash, tooltip = prior uptime + action). A `[BOOT] ...` line is printed on every boot. `crashtest` forces a panic to verify the path.
 
+**The menu cards are baked images, and SquareLine still calls one of them Climate:**
+every main-menu tile is a PNG compiled into flash (`sketch/src/ui/images/*.c`), so a
+card's label cannot be changed by editing a string — regenerate the asset
+(`assets/menu_cards/make_clock_card.py` writes `clock_card.png`, which
+`ui_Screen_MainMenu.c` then points at). `squareline/tune_bar.spj` — the design
+source — still names that card *Climate* and references `images/climate.png`, so
+**re-exporting the UI from SquareLine silently restores the CLIMATE card**. Same
+trap for any other hand-edited tile. If a device shows CLIMATE on firmware that
+should say CLOCK, it is running an image built before `657167f` (v2.8.0 is Build
+#300 / `850ea73`, v2.7.0 is #285 / `d098b4a`); the OTA overview's *Current Build*
+line is the running version, *Latest GitHub* is only what the catalog offers.
+
 **Glyphs:** device rows and hints use `LV_SYMBOL_*` only (emoji/unicode arrows render as empty boxes in the Montserrat subset).
 
 **Main-menu tile** (`ui_img_images_lan_png`) follows the other tiles: 136×146 rounded
