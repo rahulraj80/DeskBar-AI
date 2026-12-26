@@ -2,6 +2,16 @@
   "repo_id": "official",
   "releases": [
     {
+      "version": "2.8.4",
+      "type": "patch",
+      "build": 314,
+      "date": "Dec 26, 2026",
+      "title": "DeskBar AI v2.8.4: Restart the board when the UI task wedges; bound touch reads",
+      "changelog": "\u2022 Restart the board when the UI task wedges; bound touch reads",
+      "url": "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.4.bin",
+      "size": 4200000
+    },
+    {
       "version": "2.8.3",
       "type": "patch",
       "build": 311,
