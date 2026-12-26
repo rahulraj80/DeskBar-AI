@@ -522,6 +522,22 @@ is `https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/firmwa
 until v2.6.7 it named the pre-rename slug `rahulraj80/TuneBar` and only
 resolved through GitHub's rename redirect (whose `cache-control: max-age=300`
 is why a device can show the previous catalog for minutes after a publish).
+**Every published version also gets a GitHub Release** (`scripts/github_release.py`,
+called by `publish_ota.py`): title from the catalog entry, notes from the matching
+`CHANGELOG.md` block, and the image attached as an asset with its md5. The Releases
+page is what a person sees first and nothing generated it before, so it showed "no
+release" through v2.8.0-v2.8.5. For a Launcher build (which is not on OTA) the
+release is created by hand:
+
+```bash
+bash scripts/build_launcher_image.sh
+cp sketch/.pio/build/deskbar-launcher/firmware.bin /tmp/deskbar-<ver>-launcher-app.bin
+python scripts/github_release.py v<ver> \
+    --asset /tmp/deskbar-<ver>-launcher-app.bin \
+    --asset sketch/deskbar-<ver>-launcher.bin \
+    --title "DeskBar AI v<ver>: <what changed> (Launcher build)" --latest
+```
+
 The catalog only ever lists versions whose `releases/bin/firmware-v<ver>.bin`
 exists: `release.py` tags and bumps without advertising anything (it used to write
 an entry with a made-up size and a URL to a not-yet-built binary, so every device

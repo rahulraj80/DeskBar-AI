@@ -259,6 +259,22 @@ def main():
     else:
         print("[INFO] No catalog or binary changes needed to be committed.", flush=True)
 
+    # 7. Keep the repository's Releases page in step with the feed. Nothing else
+    # creates it (it stayed empty through v2.8.0-v2.8.5), and it is the first thing
+    # a person looking for a download sees.
+    gh_script = os.path.join(ROOT_DIR, "scripts", "github_release.py")
+    if not shutil.which("gh"):
+        print(f"[WARN] gh not installed - publish the Releases page entry by hand:\n"
+              f"       python scripts/github_release.py {ver_tag} --asset {target_bin_path} --latest",
+              flush=True)
+    elif os.path.exists(gh_script):
+        res = subprocess.run([sys.executable, gh_script, ver_tag,
+                              "--asset", target_bin_path, "--latest"],
+                             cwd=ROOT_DIR, text=True)
+        if res.returncode != 0:
+            print(f"[WARN] GitHub release {ver_tag} not created/updated (gh exit {res.returncode}).",
+                  flush=True)
+
     print(f"\n=======================================================", flush=True)
     print(f" SUCCESS: DeskBar AI {ver_tag} published to official OTA!", flush=True)
     print(f" URL: https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/{target_bin_name}", flush=True)
