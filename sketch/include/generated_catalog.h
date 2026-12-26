@@ -22,7 +22,7 @@ static const CatalogItem s_generated_catalog[2] = {
     "v2.8.4", "PATCH", 0x00FF88, "Dec 26, 2026", "3.15 MB",
     "• Restart the board when the UI task wedges; bound touch reads",
     "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.4.bin",
-    3305488
+    3303792
   },
   // [1] v2.8.3
   {
@@ -35,7 +35,7 @@ static const CatalogItem s_generated_catalog[2] = {
 
 static inline String get_generated_catalog_json(void) {
   String j = "{\"repo_id\":\"official\",\"releases\":[";
-  j += "{\"version\":\"2.8.4\",\"type\":\"patch\",\"build\":314,\"date\":\"Dec 26, 2026\",\"size\":\"3.15 MB\",\"size_bytes\":3305488,\"changelog\":\"• Restart the board when the UI task wedges; bound touch reads\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.4.bin\"},";
+  j += "{\"version\":\"2.8.4\",\"type\":\"patch\",\"build\":314,\"date\":\"Dec 26, 2026\",\"size\":\"3.15 MB\",\"size_bytes\":3303792,\"changelog\":\"• Restart the board when the UI task wedges; bound touch reads\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.4.bin\"},";
   j += "{\"version\":\"2.8.3\",\"type\":\"patch\",\"build\":311,\"date\":\"Dec 25, 2026\",\"size\":\"3.15 MB\",\"size_bytes\":3305072,\"changelog\":\"• Refuse to install the running build or an older one from the OTA list\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.3.bin\"}";
   j += "]}";
   return j;
