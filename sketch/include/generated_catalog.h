@@ -14,17 +14,24 @@ struct CatalogItem {
   uint32_t size_bytes;
 };
 
-#define GENERATED_CATALOG_COUNT 2
+#define GENERATED_CATALOG_COUNT 3
 
-static const CatalogItem s_generated_catalog[2] = {
-  // [0] v2.8.4
+static const CatalogItem s_generated_catalog[3] = {
+  // [0] v2.8.5
+  {
+    "v2.8.5", "PATCH", 0x00FF88, "Dec 26, 2026", "4.01 MB",
+    "• Mount the data partition the table actually has, so a Launcher install and a standalone install stop wiping each other's settings",
+    "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.5.bin",
+    4200000
+  },
+  // [1] v2.8.4
   {
     "v2.8.4", "PATCH", 0x00FF88, "Dec 26, 2026", "3.15 MB",
     "• Restart the board when the UI task wedges; bound touch reads",
     "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.4.bin",
     3303792
   },
-  // [1] v2.8.3
+  // [2] v2.8.3
   {
     "v2.8.3", "PATCH", 0x00FF88, "Dec 25, 2026", "3.15 MB",
     "• Refuse to install the running build or an older one from the OTA list",
@@ -35,6 +42,7 @@ static const CatalogItem s_generated_catalog[2] = {
 
 static inline String get_generated_catalog_json(void) {
   String j = "{\"repo_id\":\"official\",\"releases\":[";
+  j += "{\"version\":\"2.8.5\",\"type\":\"patch\",\"build\":319,\"date\":\"Dec 26, 2026\",\"size\":\"4.01 MB\",\"size_bytes\":4200000,\"changelog\":\"• Mount the data partition the table actually has, so a Launcher install and a standalone install stop wiping each other's settings\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.5.bin\"},";
   j += "{\"version\":\"2.8.4\",\"type\":\"patch\",\"build\":314,\"date\":\"Dec 26, 2026\",\"size\":\"3.15 MB\",\"size_bytes\":3303792,\"changelog\":\"• Restart the board when the UI task wedges; bound touch reads\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.4.bin\"},";
   j += "{\"version\":\"2.8.3\",\"type\":\"patch\",\"build\":311,\"date\":\"Dec 25, 2026\",\"size\":\"3.15 MB\",\"size_bytes\":3305072,\"changelog\":\"• Refuse to install the running build or an older one from the OTA list\",\"url\":\"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.3.bin\"}";
   j += "]}";

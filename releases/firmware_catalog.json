@@ -2,6 +2,16 @@
   "repo_id": "official",
   "releases": [
     {
+      "version": "2.8.5",
+      "type": "patch",
+      "build": 319,
+      "date": "Dec 26, 2026",
+      "title": "DeskBar AI v2.8.5: Mount the data partition the table actually has, so a Launcher install and a standalone install stop wiping each other's settings",
+      "changelog": "\u2022 Mount the data partition the table actually has, so a Launcher install and a standalone install stop wiping each other's settings",
+      "url": "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.5.bin",
+      "size": 4200000
+    },
+    {
       "version": "2.8.4",
       "type": "patch",
       "build": 314,
