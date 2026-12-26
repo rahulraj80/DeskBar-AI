@@ -104,56 +104,19 @@ def update_version_header(next_ver_str, major, minor, patch, build_num, git_hash
         f.write(content)
     print(f"[OK] Generated {version_h_path}: v{next_ver_str} (Build #{build_num})", flush=True)
 
-def update_catalog(next_ver_str, rel_type, message, build_num):
-    catalog_json_path = os.path.join(ROOT_DIR, "releases", "firmware_catalog.json")
-    
-    catalog_data = {"repo_id": "official", "releases": []}
-    if os.path.exists(catalog_json_path):
-        try:
-            with open(catalog_json_path, "r", encoding="utf-8") as f:
-                catalog_data = json.load(f)
-        except Exception as e:
-            print(f"[WARN] Failed to read {catalog_json_path}: {e}")
-            
-    releases = catalog_data.get("releases", [])
-    now_date = datetime.date.today().strftime("%b %d, %Y")
-    
-    # Check if this version entry already exists
-    entry = None
-    for r in releases:
-        if r.get("version") == next_ver_str:
-            entry = r
-            break
-            
-    changelog_bullet = f"• {message}"
-    if entry:
-        entry["type"] = rel_type
-        entry["build"] = build_num
-        entry["date"] = now_date
-        entry["title"] = f"DeskBar AI v{next_ver_str}: {message}"
-        if message not in entry.get("changelog", ""):
-            entry["changelog"] = changelog_bullet + "\n" + entry.get("changelog", "")
-    else:
-        new_entry = {
-            "version": next_ver_str,
-            "type": rel_type,
-            "build": build_num,
-            "date": now_date,
-            "title": f"DeskBar AI v{next_ver_str}: {message}",
-            "changelog": changelog_bullet,
-            "url": f"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v{next_ver_str}.bin",
-            "size": 4200000
-        }
-        releases.insert(0, new_entry)
-        
-    catalog_data["releases"] = releases
-    with open(catalog_json_path, "w", encoding="utf-8") as f:
-        json.dump(catalog_data, f, indent=2)
-    print(f"[OK] Updated {catalog_json_path} with {len(releases)} releases.", flush=True)
+def refresh_catalog_header():
+    """Regenerate the embedded catalog header from releases/firmware_catalog.json.
 
-    # Use scripts/generate_catalog.py to keep struct layout & get_generated_catalog_json identical
+    This used to also write a catalog entry for the version being cut, with a
+    made-up size (4200000) and a URL to a binary that did not exist yet: every
+    device that polled the feed between the bump and the publish offered an
+    install that 404s. Advertising a version is now the publisher's job
+    (scripts/publish_ota.py creates the entry when the image is actually staged),
+    and scripts/generate_catalog.py lists only versions whose binary exists.
+    """
     gen_cat = os.path.join(ROOT_DIR, "scripts", "generate_catalog.py")
     subprocess.run([sys.executable, gen_cat], check=True)
+
 
 def main():
     if len(sys.argv) < 3:
@@ -191,9 +154,9 @@ def main():
     # Temporary placeholder git hash (will match HEAD commit after)
     head_hash = run_cmd(["git", "rev-parse", "--short", "HEAD"])
 
-    # 4. Generate version.h, catalog.json, and generated_catalog.h
+    # 4. Generate version.h and refresh the embedded catalog header
     update_version_header(next_ver_str, next_major, next_minor, next_patch, build_num, head_hash)
-    update_catalog(next_ver_str, rel_type, message, build_num)
+    refresh_catalog_header()
 
     # 5. Git Add & Commit
     commit_msg = f"{rel_type}({next_tag}): {message}"

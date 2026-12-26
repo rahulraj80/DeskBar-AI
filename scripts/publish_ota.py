@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import json
 import datetime
+import re
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT_DIR)
@@ -72,6 +73,54 @@ def get_current_version():
         return tag.lstrip("v")
     return "2.0.5"
 
+def get_current_build():
+    vh = os.path.join(ROOT_DIR, "sketch", "include", "version.h")
+    try:
+        for line in open(vh, encoding="utf-8"):
+            if "TUNEBAR_BUILD_NUM" in line:
+                return int(line.split()[-1])
+    except OSError:
+        pass
+    return commit_count_fallback()
+
+
+def commit_count_fallback():
+    out = run_cmd(["git", "rev-list", "--count", "HEAD"], check=False)
+    return int(out) if out.isdigit() else 0
+
+
+def catalog_entry_from_tag(ver, ver_tag, bin_size):
+    """Build the catalog entry for a tagged release that has no entry yet.
+
+    release.py tags the version but no longer advertises it: an entry is a promise
+    that releases/bin/firmware-v<ver>.bin can be downloaded, and until publishing
+    stages the image it cannot. Publishing is therefore what creates the entry,
+    from the annotated tag message and the real image size.
+    """
+    subject = run_cmd(["git", "log", "-1", "--format=%s", f"{ver_tag}^{{commit}}"], check=False)
+    body = run_cmd(["git", "tag", "-l", "--format=%(contents)", ver_tag], check=False)
+    date = run_cmd(["git", "log", "-1", "--format=%ad", "--date=format:%b %d, %Y",
+                    f"{ver_tag}^{{commit}}"], check=False)
+    rel_type = "patch"
+    for candidate in ("patch", "minor", "major"):
+        if subject.startswith(candidate):
+            rel_type = candidate
+            break
+    # release.py tags with "Release vX.Y.Z: <message>"; keep only <message>.
+    msg = re.sub(r"^Release\s+v?\S+\s*:\s*", "", body.strip(), count=1)
+    msg = " ".join(msg.split())
+    return {
+        "version": ver.lstrip("v"),
+        "type": rel_type,
+        "build": get_current_build(),
+        "date": date or datetime.date.today().strftime("%b %d, %Y"),
+        "title": f"DeskBar AI v{ver.lstrip('v')}: {msg}",
+        "changelog": f"• {msg}",
+        "url": f"https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v{ver.lstrip('v')}.bin",
+        "size": bin_size,
+    }
+
+
 def main():
     max_ver = MAX_OTA_VERSIONS
     custom_ver = None
@@ -113,8 +162,7 @@ def main():
     except Exception:
         _cat = {"releases": []}
     if not any(r.get("version") in (ver, ver_tag) for r in _cat.get("releases", [])):
-        print(f"[FATAL ERROR] releases/firmware_catalog.json has no entry for {ver}. Run release.py first.", flush=True)
-        sys.exit(1)
+        print(f"[OK] No catalog entry for {ver} yet - publishing this image creates one.", flush=True)
 
     # 1. Verify build_phase1/firmware.bin exists
     if not os.path.exists(BUILD_BIN_PATH):
@@ -166,6 +214,9 @@ def main():
             with open(CATALOG_JSON_PATH, "r", encoding="utf-8") as f:
                 cat_data = json.load(f)
             releases = cat_data.get("releases", [])
+            if not any(r.get("version") in (ver, ver_tag) for r in releases):
+                releases.insert(0, catalog_entry_from_tag(ver, ver_tag, bin_size))
+                print(f"[OK] Catalog entry created for {ver}.", flush=True)
             for r in releases:
                 if r.get("version") in [ver, ver_tag]:
                     r["size"] = bin_size

@@ -522,7 +522,12 @@ is `https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/firmwa
 until v2.6.7 it named the pre-rename slug `rahulraj80/TuneBar` and only
 resolved through GitHub's rename redirect (whose `cache-control: max-age=300`
 is why a device can show the previous catalog for minutes after a publish).
-The same slug was still baked into the gzipped web page
+The catalog only ever lists versions whose `releases/bin/firmware-v<ver>.bin`
+exists: `release.py` tags and bumps without advertising anything (it used to write
+an entry with a made-up size and a URL to a not-yet-built binary, so every device
+between the bump and the publish offered an install that 404s), and
+`publish_ota.py` creates the entry from the annotated tag once the image is
+staged. The same slug was still baked into the gzipped web page
 (`sketch/web/index.html` → `tools/gzip_web_page.py` → `sketch/include/web_page_gz.h`,
 so `strings` on the binary will not show it) until v2.6.8 — check that file
 too when touching repo URLs, and verify on a live device with:

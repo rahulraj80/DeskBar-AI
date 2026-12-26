@@ -77,17 +77,22 @@ def main():
     if os.path.exists(bin_path):
         bin_size = os.path.getsize(bin_path)
 
-    # 3. Check if cur_ver is in catalog, if not prepend it
+    # 3. Check if cur_ver is in catalog, if not prepend it.
+    # A catalog entry is a promise that the file can be downloaded: only carry
+    # versions whose binary is actually in releases/bin/. release.py bumps the
+    # version and tags before anything is published, and a tagged-but-unpublished
+    # entry made every device offer an install that 404s.
     found = False
     for r in releases:
         if r.get("version") == cur_ver or r.get("version") == f"v{cur_ver}":
             found = True
             if not r.get("build"):
                 r["build"] = build_num
-            r["size"] = bin_size
+            if os.path.exists(bin_path):
+                r["size"] = bin_size
             break
 
-    if not found:
+    if not found and os.path.exists(bin_path):
         new_entry = {
             "version": cur_ver,
             "type": "patch",
@@ -123,6 +128,16 @@ def main():
             print(f"[PURGE] Pruning {r.get('version')} from active catalog (>3 in minor stream {stream_key})")
 
     releases = purged_releases
+
+    # Drop entries with no binary behind them (see step 3).
+    kept = []
+    for r in releases:
+        v = str(r.get("version", "")).lstrip("v")
+        if os.path.exists(os.path.join(RELEASES_BIN_DIR, f"firmware-v{v}.bin")):
+            kept.append(r)
+        else:
+            print(f"[PURGE] {r.get('version')} has no releases/bin/firmware-v{v}.bin - not listing it")
+    releases = kept
     existing_catalog["releases"] = releases
 
     # 4. Save updated catalog JSON
