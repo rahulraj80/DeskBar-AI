@@ -14,6 +14,8 @@ Preferences pref;
 #include "pcf85063/pcf85063.h"
 #include "task_msg/task_msg.h"
 #include "updater/updater.h"
+#include "diag/boot_info.h"
+#include "esp_system.h"
 #include "weather/weather.h"
 #include <LittleFS.h>
 #include "lvgl_port/lvgl_port.h"
@@ -439,9 +441,50 @@ static bool radio_park_wanted(void) {
 // held 240 MHz and a live radio with the panel dark for 5.25 h on 24 Dec 2026,
 // 89 mV/h against 18 mV/h healthy, which is why the savers are keyed on the
 // panel being parked and not on the clock face.
+extern "C" uint32_t lvgl_port_heartbeat_ms(void);
+
+// Liveness watchdog for the UI task. Driven from here because this runs on
+// button_input_task (core 1, plain FreeRTOS loop): when the LVGL task wedges, its
+// breathing timer and its radio-park timer stop with it, but this loop keeps
+// running, so it is the only thing that can notice. On 26 Dec 2026 the UI froze
+// mid-breath at 13:21 IST and stayed frozen with the panel lit and the radio up
+// for over an hour — nothing timed it out, because the LVGL task is not
+// subscribed to the task watchdog and a hung UI looks exactly like an idle one.
+//
+// The heartbeat moves every LVGL loop iteration (100 ms at worst when the screen
+// is locked), so 60 s of silence is unambiguous. Stands down while a firmware
+// write is in flight.
+#define UI_HANG_REBOOT_MS 60000UL
+
+// Called from the beacon task (every second) and from
+// parked_screen_savers_tick(); whichever is still alive notices.
+extern "C" void ui_watchdog_tick(void) {
+  static bool s_hang_logged = false;
+  const uint32_t now = millis();
+  const uint32_t hb = lvgl_port_heartbeat_ms();
+  if (hb == 0 || now <= UI_HANG_REBOOT_MS || ota_is_running()) {
+    s_hang_logged = false;
+    return;
+  }
+  if ((uint32_t)(now - hb) < UI_HANG_REBOOT_MS) {
+    s_hang_logged = false;
+    return;
+  }
+  if (!s_hang_logged) {
+    s_hang_logged = true;
+    log_e("[WATCHDOG] UI task silent for %lus (heartbeat %lu ms ago) - restarting",
+          (unsigned long)((now - hb) / 1000UL), (unsigned long)hb);
+    boot_info_set_action("UI hang watchdog");
+  }
+  vTaskDelay(pdMS_TO_TICKS(200)); // let the log line land
+  esp_restart();
+}
+
 extern "C" void parked_screen_savers_tick(void) {
   static uint32_t s_last_ms = 0;
   const uint32_t now = millis();
+
+  ui_watchdog_tick();
   // 200 ms is the worst case a worker spends at 80 MHz between WiFi.begin() and
   // this tick; the work itself is a handful of register reads.
   if ((uint32_t)(now - s_last_ms) < 200UL) return;

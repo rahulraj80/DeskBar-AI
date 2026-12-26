@@ -127,6 +127,7 @@ static void createTaskChecked(TaskFunction_t task,
 
 void serial_cli_task(void *param);
 void serial_debug_beacon_task(void *param);
+extern "C" void ui_watchdog_tick(void);
 void web_server_task(void *param);
 
 // ############################################################
@@ -291,6 +292,7 @@ void serial_debug_beacon_task(void *param) {
 
   for (;;) {
     boot_info_tick();
+    ui_watchdog_tick(); // restarts the board if the LVGL task has wedged
     size_t free_heap = esp_get_free_heap_size();
     size_t min_heap = esp_get_minimum_free_heap_size();
     size_t free_psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);

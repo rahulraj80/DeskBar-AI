@@ -690,6 +690,21 @@ image built before `657167f` (v2.8.0 is Build #300 / `850ea73`, v2.7.0 is
 #285 / `d098b4a`); the OTA overview's *Current Build* line is the running
 version, *Latest GitHub* is only what the catalog offers.
 
+**The UI task has a liveness watchdog, and touch reads are bounded:** the LVGL
+task bumps `s_loop_heartbeat_ms` on every loop iteration (100 ms at worst, when a
+locked screen skips the scheduler) and `ui_watchdog_tick()` restarts the board
+after 60 s without a beat, logging `[WATCHDOG] UI task silent for Ns` and leaving
+`prior_action = UI hang watchdog` for the next boot. It runs from the beacon task
+(1 Hz) *and* the parked-screen tick, because the failure mode it exists for —
+26 Dec, panel frozen mid-breath at 80 MHz with the radio up for an hour — also
+takes out the LVGL timers, and the button task may go with them. It stands down
+while `ota_is_running()`. The touch panel is read through
+`i2c_master_touch_write_read(..., 60)` (port 1, 60 ms, not the 5 s generic
+wrapper that waited on port 0) with a 2 s back-off after 12 consecutive
+failures, so a wedged digitiser costs frames, not the whole loop. When adding a
+timer-driven saver, remember `lvgl_port_task` services no timer at all while
+`BL_OFF && !clock_face_active`.
+
 **Glyphs:** device rows and hints use `LV_SYMBOL_*` only (emoji/unicode arrows render as empty boxes in the Montserrat subset).
 
 **Main-menu tile** (`ui_img_images_lan_png`) follows the other tiles: 136×146 rounded

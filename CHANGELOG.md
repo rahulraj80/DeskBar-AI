@@ -2,6 +2,22 @@
 
 ### Unreleased
 
+- **The UI can no longer hang forever**: the LVGL task bumps a heartbeat on every
+  loop iteration, and `ui_watchdog_tick()` — called from the beacon task every
+  second and from the parked-screen tick — logs `[WATCHDOG] UI task silent for
+  Ns` and restarts the board after 60 s without a beat, standing down while a
+  firmware write is in flight. On 26 Dec the panel froze mid-breath at 13:21 IST
+  and stayed lit at 80 MHz with the radio up for over an hour: the breathing timer
+  and the radio-park timer are both LVGL timers, nothing was watching them, and
+  the LVGL task is not subscribed to the task watchdog. The reboot leaves
+  `prior_action = UI hang watchdog` for the next boot to report.
+- **Touch reads are bounded**: the panel transfer now runs on the bus it is
+  actually on (port 1 — the generic wrapper waited on port 0, the expander/IMU
+  bus) with a 60 ms timeout instead of 5 s, and after 12 consecutive failures the
+  panel is treated as absent for 2 s so the UI loop keeps running. A wedged
+  digitiser used to cost up to five seconds per 30 ms poll, which looks exactly
+  like a frozen screen.
+
 - **Build guard for the menu cards** (tooling only, no binary change):
   `tools/check_ui_cards.py` runs before every build and fails if a climate asset
   reference reappears in `src/ui/` or in `squareline/tune_bar.spj`, if the design

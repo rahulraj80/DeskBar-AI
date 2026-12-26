@@ -17,6 +17,12 @@ void ota_ui_show_neon_progress(const char *target_version);
 void ota_ui_update_progress(uint8_t pct, size_t loaded, size_t total, uint32_t speed_kbs);
 void ota_ui_show_complete(const char *build_str);
 void ota_ui_show_blocked_battery(uint8_t batt_pct);
+// Popup for a target that is the running build or older (-1/0 == blocked).
+void ota_ui_show_blocked_downgrade(const char *target, const char *current);
+// 1 = a newer than b, 0 = same, -1 = a older, 2 = unparseable.
+int ota_version_compare(const char *a, const char *b);
+// True while a firmware write is in flight (the UI watchdog must stand down).
+bool ota_is_running(void);
 void ota_post_boot_toast(void);
 
 // Real HTTP Background OTA Flasher

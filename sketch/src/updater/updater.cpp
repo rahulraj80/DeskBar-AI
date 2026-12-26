@@ -214,6 +214,73 @@ void ota_ui_show_complete(const char *build_str) {
   }, str_copy);
 }
 
+// Compare two "vX.Y.Z" / "X.Y.Z" strings. Returns -1, 0 or 1 like strcmp, and
+// 2 when either string cannot be parsed (caller then leaves the decision alone).
+int ota_version_compare(const char *a, const char *b) {
+  int va[3] = {0, 0, 0}, vb[3] = {0, 0, 0};
+  const char *pa = a, *pb = b;
+  if (pa && (*pa == 'v' || *pa == 'V')) pa++;
+  if (pb && (*pb == 'v' || *pb == 'V')) pb++;
+  if (sscanf(pa ? pa : "", "%d.%d.%d", &va[0], &va[1], &va[2]) != 3) return 2;
+  if (sscanf(pb ? pb : "", "%d.%d.%d", &vb[0], &vb[1], &vb[2]) != 3) return 2;
+  for (int i = 0; i < 3; i++) {
+    if (va[i] < vb[i]) return -1;
+    if (va[i] > vb[i]) return 1;
+  }
+  return 0;
+}
+
+// Refuse to install the build already running, or an older one. The OTA screen
+// lists every release the catalog offers, older ones included, and a tap on such
+// a row used to flash it straight away — a silent downgrade that looks like the
+// device reverting on its own. That is exactly how the CLIMATE card came back on
+// 24 Dec 2026: the 2.8.0 image embedded a tappable v2.7.0 row, and the device
+// rebooted into it. Serial flashing is still there for a deliberate rollback.
+void ota_ui_show_blocked_downgrade(const char *target, const char *current) {
+  const size_t tlen = strlen(target ? target : "?") + 1;
+  const size_t clen = strlen(current ? current : "?") + 1;
+  char *args = (char *)malloc(tlen + clen);
+  if (!args) return;
+  snprintf(args, tlen, "%s", target ? target : "?");
+  snprintf(args + tlen, clen, "%s", current ? current : "?");
+
+  lv_async_call([](void *p) {
+    char *args = (char *)p;
+    const char *tgt = args;
+    const char *cur = args + strlen(args) + 1;
+
+    lv_obj_t *box = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(box, 540, 150);
+    lv_obj_center(box);
+    lv_obj_set_style_bg_color(box, lv_color_hex(0x181002), 0);
+    lv_obj_set_style_bg_opa(box, 255, 0);
+    lv_obj_set_style_border_color(box, lv_color_hex(0xFFA500), 0);
+    lv_obj_set_style_border_width(box, 3, 0);
+    lv_obj_set_style_radius(box, 12, 0);
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(box);
+    lv_label_set_text(title, "OTA UPDATE SKIPPED");
+    lv_obj_set_style_text_color(title, lv_color_hex(0xFFA500), 0);
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_18, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 10);
+
+    lv_obj_t *msg = lv_label_create(box);
+    char buf[192];
+    snprintf(buf, sizeof(buf),
+             "This device already runs v%s.\n%s is not newer, so nothing was installed.",
+             cur, tgt);
+    lv_label_set_text(msg, buf);
+    lv_obj_set_style_text_color(msg, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_align(msg, LV_ALIGN_TOP_MID, 0, 44);
+    lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(msg, 500);
+    lv_obj_set_style_text_align(msg, LV_TEXT_ALIGN_CENTER, 0);
+
+    free(args);
+  }, args);
+}
+
 void ota_ui_show_blocked_battery(uint8_t batt_pct) {
   lv_async_call([](void *p) {
     uintptr_t pct = (uintptr_t)p;
@@ -257,6 +324,11 @@ struct HttpOtaParams {
   char version[32];
   char url[256];
 };
+
+// True from the moment a flash starts until it reboots. The UI liveness watchdog
+// must not restart the device in the middle of Update.write().
+static volatile bool s_ota_flash_active = false;
+bool ota_is_running(void) { return s_ota_flash_active; }
 
 static void http_ota_task(void *pvParameters) {
   HttpOtaParams *params = (HttpOtaParams *)pvParameters;
@@ -346,6 +418,7 @@ static void http_ota_task(void *pvParameters) {
     log_e("[OTA TASK] Update.end failed with error: %d", Update.getError());
     http.end();
     free(params);
+    s_ota_flash_active = false;
     vTaskDelete(NULL);
   }
 }
@@ -364,6 +437,7 @@ bool ota_start_http_flash(const char *version_str, const char *bin_url) {
     return false;
   }
 
+  s_ota_flash_active = true; // stands the UI liveness watchdog down
   ota_pre_update_teardown();
   ota_ui_show_neon_progress(version_str);
 

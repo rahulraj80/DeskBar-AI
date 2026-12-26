@@ -299,7 +299,34 @@ static void WAVESHARE_349_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *da
   // uint8_t read_touchpad_cmd[11] = {0xb5, 0xab, 0xa5, 0x5a, 0x0, 0x0, 0x0, 0x0e,0x0, 0x0, 0x0};
   uint8_t buff[32] = {0};
   memset(buff, 0, 32);
-  ESP_ERROR_CHECK_WITHOUT_ABORT(i2c_master_write_read_dev(disp_touch_dev_handle, read_touchpad_cmd, 11, buff, 32));
+
+  // Bounded, and backed off when the panel stops answering. This runs inside the
+  // LVGL indev callback every ~30 ms, so it must never be able to eat the UI
+  // loop: a wedged digitizer used to make each poll wait up to 5 s on the wrong
+  // bus, which looks exactly like a frozen screen. 60 ms is ~10x a healthy
+  // transfer at 400 kHz; after 12 consecutive failures the panel is treated as
+  // absent for 2 s and the loop carries on.
+  static uint8_t  s_touch_fail_count = 0;
+  static uint32_t s_touch_skip_until_ms = 0;
+  const uint32_t touch_now = millis();
+  if ((int32_t)(touch_now - s_touch_skip_until_ms) < 0) {
+    s_touch_in_contact = false;
+    data->state = LV_INDEV_STATE_REL;
+    return;
+  }
+  const uint8_t touch_rc = i2c_master_touch_write_read(disp_touch_dev_handle, read_touchpad_cmd, 11, buff, 32, 60);
+  if (touch_rc != ESP_OK) {
+    if (s_touch_fail_count < 255) s_touch_fail_count++;
+    if (s_touch_fail_count >= 12) {
+      s_touch_fail_count = 0;
+      s_touch_skip_until_ms = touch_now + 2000;
+      log_w("[TOUCH] panel not answering (%u) - skipping reads for 2s", (unsigned)touch_rc);
+    }
+    s_touch_in_contact = false;
+    data->state = LV_INDEV_STATE_REL;
+    return;
+  }
+  s_touch_fail_count = 0;
   uint16_t pointX;
   uint16_t pointY;
   pointX = (((uint16_t)buff[2] & 0x0f) << 8) | (uint16_t)buff[3];
@@ -367,7 +394,12 @@ static void WAVESHARE_349_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *da
   }
 }
 
+// Bumped by the LVGL task on every loop iteration; 0 until it has run once.
+static volatile uint32_t s_loop_heartbeat_ms = 0;
+
 extern "C" void *lvgl_port_mux_handle(void) { return (void *)lvgl_mux; }
+
+extern "C" uint32_t lvgl_port_heartbeat_ms(void) { return s_loop_heartbeat_ms; }
 
 bool lvgl_port_lock(int timeout_ms) {
   if (!lvgl_mux) return false;
@@ -395,6 +427,12 @@ void WAVESHARE_349_lvgl_port_task(void *arg)
    uint32_t task_delay_ms = WAVESHARE_349_LVGL_TASK_MAX_DELAY_MS;
 
   for(;;) {
+    // Liveness heartbeat: bumped on every iteration of both branches, so an
+    // outside observer can tell "the scheduler is deliberately idle because the
+    // screen is locked" (heartbeat moves, 100 ms cadence) from "the LVGL task is
+    // wedged" (heartbeat stops moving). Watched by parked_screen_savers_tick().
+    s_loop_heartbeat_ms = millis();
+
     // Only stop the scheduler when the screen is off for a non-breathing
     // reason. During breathing dark BL_OFF also stops the flush (:88) and the
     // touch read (:276), but the breath timer must keep running — it is what

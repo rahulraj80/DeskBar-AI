@@ -129,6 +129,17 @@ static void refresh_overview_text(void);
 // Flash Execution Trigger (Real Background HTTP Streaming)
 // ----------------------------------------------------------------------------
 static void trigger_flash_action(const char *ver_str, const char *bin_url) {
+  // Refuse the running build and anything older. The list shows every release the
+  // catalog offers, so an older row is one tap away, and installing it is a
+  // silent downgrade — the device appears to revert by itself minutes or hours
+  // later, which is exactly what happened with the CLIMATE card on 24 Dec 2026.
+  const int cmp = ota_version_compare(ver_str, TUNEBAR_VERSION_STR);
+  if (cmp == 0 || cmp == -1) {
+    log_w("[OTA] Blocked: %s is not newer than the running %s", ver_str ? ver_str : "?", TUNEBAR_VERSION_STR);
+    ota_ui_show_blocked_downgrade(ver_str, TUNEBAR_VERSION_STR);
+    return;
+  }
+
   uint8_t batt_pct = 0;
   float batt_v = 0.0f;
   if (!ota_check_battery_allowed(&batt_pct, &batt_v)) {

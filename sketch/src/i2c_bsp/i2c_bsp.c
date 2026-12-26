@@ -116,12 +116,21 @@ uint8_t i2c_read_buff(i2c_master_dev_handle_t dev_handle,int reg,uint8_t *buf,ui
 }
 
 
-uint8_t i2c_master_touch_write_read(i2c_master_dev_handle_t dev_handle,uint8_t *writeBuf,uint8_t writeLen,uint8_t *readBuf,uint8_t readLen)
+// Touch-panel transfer. Two things matter here and neither did before:
+//  - it waits on the bus the panel is actually on (port 1). The generic wrapper
+//    waits on port 0, so a stuck transaction on the expander/IMU bus made every
+//    touch poll pay a second of dead time, and a stuck touch bus was never waited
+//    on at all;
+//  - the caller passes its own transfer timeout. This runs inside the LVGL indev
+//    callback, every ~30 ms: the old 5 s timeout meant a wedged digitizer stalled
+//    the whole UI loop for five seconds per poll, which is indistinguishable from
+//    a frozen screen.
+uint8_t i2c_master_touch_write_read(i2c_master_dev_handle_t dev_handle,uint8_t *writeBuf,uint8_t writeLen,uint8_t *readBuf,uint8_t readLen,uint32_t timeout_ms)
 {
   uint8_t ret;
-  ret = i2c_master_bus_wait_all_done(user_i2c_port1_handle,i2c_done_pdMS_TICKS);
+  ret = i2c_master_bus_wait_all_done(user_i2c_port1_handle, pdMS_TO_TICKS(timeout_ms));
   if(ret != ESP_OK)
   return ret;
-  ret = i2c_master_transmit_receive(dev_handle,writeBuf,writeLen,readBuf,readLen,i2c_data_pdMS_TICKS);
+  ret = i2c_master_transmit_receive(dev_handle,writeBuf,writeLen,readBuf,readLen,pdMS_TO_TICKS(timeout_ms));
   return ret;
 }
