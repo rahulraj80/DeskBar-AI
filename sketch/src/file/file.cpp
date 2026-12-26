@@ -9,6 +9,9 @@
 #include <Arduino.h>
 #include "esp_system.h"
 #include <LittleFS.h>
+#include <esp_ota_ops.h>
+#include <esp_partition.h>
+#include <cstring>
 #include <driver/i2s_std.h>
 #include <vector>
 #include <Preferences.h>
@@ -84,18 +87,50 @@ lv_fs_res_t fs_seek(lv_fs_drv_t *drv, void *file_p, uint32_t pos, lv_fs_whence_t
 #else
 #define LITTLEFS_LABEL "spiffs"   // see partitions/7MB_app_ota_2MB_littlefs.csv
 #endif
+
+// The label of the data partition is decided by the partition table on the
+// device, not by this build: a slot filled by the Launcher carries whatever label
+// that install created, and the two DeskBar variants disagree (launcher build
+// "littlefs", standalone "spiffs"). Mounting by a hard-coded label therefore
+// formatted the partition and lost the settings whenever the build did not match
+// the install. Mount the data/littlefs partition that belongs to the running app
+// and fall back to the build's label only when the table has none.
+static const char *littlefsDataLabel(const char *fallback) {
+  const esp_partition_t *running = esp_ota_get_running_partition();
+  const esp_partition_t *first = nullptr;
+  const esp_partition_t *after = nullptr;
+  esp_partition_iterator_t it = esp_partition_find(ESP_PARTITION_TYPE_DATA,
+                                                  ESP_PARTITION_SUBTYPE_DATA_LITTLEFS, nullptr);
+  while (it) {
+    const esp_partition_t *p = esp_partition_get(it);
+    if (p) {
+      if (!first) first = p;
+      if (running && p->address > running->address && (!after || p->address < after->address)) after = p;
+    }
+    it = esp_partition_next(it);
+  }
+  const esp_partition_t *chosen = after ? after : first;
+  return chosen ? chosen->label : fallback;
+}
+
 void initLittleFS() {
-  bool mounted = LittleFS.begin(false, "/littlefs", 10, LITTLEFS_LABEL);
+  const char *label = littlefsDataLabel(LITTLEFS_LABEL);
+  bool mounted = LittleFS.begin(false, "/littlefs", 10, label);
+  if (!mounted && strcmp(label, LITTLEFS_LABEL) != 0) {
+    log_w("LittleFS mount failed on '%s', trying '%s'", label, LITTLEFS_LABEL);
+    mounted = LittleFS.begin(false, "/littlefs", 10, LITTLEFS_LABEL);
+    if (mounted) label = LITTLEFS_LABEL;
+  }
   if (!mounted) {
-    log_w("LittleFS mount failed on '" LITTLEFS_LABEL "'. Formatting...");
-    mounted = LittleFS.begin(true, "/littlefs", 10, LITTLEFS_LABEL);
+    log_w("LittleFS mount failed on '%s'. Formatting...", label);
+    mounted = LittleFS.begin(true, "/littlefs", 10, label);
     if (!mounted) {
       log_e("LittleFS format and mount failed!");
       return;
     }
     log_i("LittleFS formatted and mounted successfully.");
   } else {
-    log_i("LittleFS mounted successfully.");
+    log_i("LittleFS mounted successfully on '%s'.", label);
   }
 
   // Register LVGL filesystem driver only if LVGL has been initialized

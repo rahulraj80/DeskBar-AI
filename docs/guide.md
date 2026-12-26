@@ -490,8 +490,11 @@ button drops you into the Launcher's copy.** `Launch <App>` in the Launcher only
 writes the OTA select entry for that app's slot and soft-resets
 (`launcherBootAppByLabel()`), so the slot boots whatever image was last written
 into it; it never re-installs. The launcher variant (`env:deskbar-launcher`,
-`-D LAUNCHER_BUILD`) mounts its data partition as **`littlefs`** (the default env
-uses **`spiffs`**) and has in-app OTA **compiled out on purpose** — on this table
+`-D LAUNCHER_BUILD`) declares its LittleFS label as **`littlefs`** and the default
+env as **`spiffs`** — since v2.8.5 the firmware mounts whichever `data/littlefs`
+partition the table has (see below), but a *pre-2.8.5* build installed into the
+other kind of slot formats that partition — and the launcher variant has in-app
+OTA **compiled out on purpose** — on this table
 (`deskbar` = ota_0, `bruce` = ota_1) `esp_ota_get_next_update_partition()` would
 write DeskBar into Bruce's slot. So the launcher slot goes stale while the
 standalone build keeps OTA-ing forward, which is where the occasional old card
@@ -503,6 +506,13 @@ answering *data Yes* to merge a `Backup Data` snapshot back in. The Launcher's
 *Backup Data* covers data partitions only; there is no app-image backup. Note that
 `RESET_REASON = 3` is produced by a Launcher launch too, so it never proves that
 an OTA install happened.
+
+**v2.8.5 mounts the data partition the table actually has:** `initLittleFS()`
+picks the `data/littlefs` partition that follows the running app instead of a
+compile-time label, falls back to the build's own label, and only ever formats a
+partition whose label matches the build config. Before that, the two variants
+(slot installed by the Launcher vs flashed standalone) wiped each other's
+settings on first boot.
 
 **OTA releases** are published to `releases/bin/` and tracked in
 `releases/firmware_catalog.json`. Max 2 versions are retained in git

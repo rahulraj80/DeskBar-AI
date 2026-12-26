@@ -4,6 +4,23 @@
 
 Nothing unreleased.
 
+### v2.8.5 (Build #319) — Dec 26th, 2026
+
+- **The data partition is mounted by the label the table actually has.** The
+  label was compile-time (`littlefs` for `env:deskbar-launcher`, `spiffs` for the
+  default env), so a build installed into the other kind of slot could not mount
+  its own data partition and **formatted it** — the old "WiFi settings vanished"
+  failure, and the reason a Launcher install and a standalone install could not
+  be swapped. `initLittleFS()` now asks the partition table for the `data/littlefs`
+  partition that follows the running app, mounts that, falls back to the build's
+  own label, and only formats a partition whose label matches the one it was
+  built for.
+- Built for the Launcher slot and **deliberately not published to OTA**: the
+  standalone image's OTA writes to the next app slot, which on this table is
+  Bruce's, and the catalogue stays at 2.8.4 so the standalone copy offers no
+  update. Launcher installs have in-app OTA compiled out and are updated from the
+  SD card or `update_app.py`.
+
 ### v2.8.4 (Build #314) — Dec 26th, 2026
 
 - **The UI can no longer hang forever**: the LVGL task bumps a heartbeat on every
