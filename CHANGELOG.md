@@ -2,6 +2,10 @@
 
 ### Unreleased
 
+Nothing unreleased.
+
+### v2.8.4 (Build #314) — Dec 26th, 2026
+
 - **The UI can no longer hang forever**: the LVGL task bumps a heartbeat on every
   loop iteration, and `ui_watchdog_tick()` — called from the beacon task every
   second and from the parked-screen tick — logs `[WATCHDOG] UI task silent for
@@ -17,6 +21,8 @@
   panel is treated as absent for 2 s so the UI loop keeps running. A wedged
   digitiser used to cost up to five seconds per 30 ms poll, which looks exactly
   like a frozen screen.
+
+### v2.8.0 - v2.8.3 (Dec 24th-25th, 2026)
 
 - **Build guard for the menu cards** (tooling only, no binary change):
   `tools/check_ui_cards.py` runs before every build and fails if a climate asset
