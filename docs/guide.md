@@ -527,7 +527,10 @@ called by `publish_ota.py`): title from the catalog entry, notes from the matchi
 `CHANGELOG.md` block, and the image attached as an asset with its md5. The Releases
 page is what a person sees first and nothing generated it before, so it showed "no
 release" through v2.8.0-v2.8.5. For a Launcher build (which is not on OTA) the
-release is created by hand:
+release is created by hand. A version that is **not** on the OTA catalog defaults to
+a prerelease there: downloadable, but it never takes the *Latest* badge away from the
+version devices are actually served (`--latest` still forces it, so keep that for
+OTA releases only):
 
 ```bash
 bash scripts/build_launcher_image.sh
@@ -535,7 +538,7 @@ cp sketch/.pio/build/deskbar-launcher/firmware.bin /tmp/deskbar-<ver>-launcher-a
 python scripts/github_release.py v<ver> \
     --asset /tmp/deskbar-<ver>-launcher-app.bin \
     --asset sketch/deskbar-<ver>-launcher.bin \
-    --title "DeskBar AI v<ver>: <what changed> (Launcher build)" --latest
+    --title "DeskBar AI v<ver>: <what changed> (Launcher build)" --prerelease
 ```
 
 The catalog only ever lists versions whose `releases/bin/firmware-v<ver>.bin`

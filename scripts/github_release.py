@@ -9,8 +9,13 @@ nothing ever created one. This script is idempotent: it creates the release, or
 updates its notes and re-uploads its assets with --clobber.
 
 Usage:
-    python scripts/github_release.py v2.8.4 [--asset PATH ...] [--latest|--prerelease]
+    python scripts/github_release.py v2.8.4 [--asset PATH ...]
+                                      [--latest|--prerelease|--no-latest]
                                       [--title "..."] [--notes-file FILE] [--dry-run]
+
+A version that is not on the OTA catalog (no releases/bin/firmware-v<ver>.bin)
+defaults to prerelease + not-Latest: downloadable from this page, but it never
+takes the Latest badge away from the version devices are actually served.
 
 Notes default to the catalog entry for that version plus the md5/size of every
 asset, so the page and the OTA feed cannot drift.
@@ -139,7 +144,7 @@ def main():
     tag = args[0]
     version = tag.lstrip("v")
     assets, title, notes_file = [], None, None
-    latest = prerelease = dry = False
+    latest = prerelease = dry = no_latest = False
 
     i = 1
     while i < len(args):
@@ -154,11 +159,23 @@ def main():
             latest = True; i += 1
         elif a == "--prerelease":
             prerelease = True; i += 1
+        elif a == "--no-latest":
+            no_latest = True; i += 1
         elif a == "--dry-run":
             dry = True; i += 1
         else:
             print(f"[ERROR] unknown argument {a}")
             return 2
+
+    on_ota = os.path.exists(os.path.join(ROOT_DIR, "releases", "bin", f"firmware-v{version}.bin"))
+    if not on_ota and not latest and not no_latest and not prerelease:
+        # Not downloadable by any device that updates itself: publish it as a
+        # prerelease so it does not take the "Latest" badge from the version the
+        # OTA feed actually serves.
+        prerelease = True
+        no_latest = True
+        print(f"[INFO] v{version} is not on the OTA catalog - publishing it as a "
+              f"prerelease, not Latest.", flush=True)
 
     for path in assets:
         if not os.path.exists(path):
@@ -199,6 +216,14 @@ def main():
             cmd.append("--prerelease")
         cmd += assets
         run(cmd, check=not dry)
+
+    if no_latest and not latest:
+        if dry:
+            print(f">> gh api -X PATCH repos/{REPO}/releases/<{tag}> -F make_latest=false", flush=True)
+        else:
+            rid = run(["gh", "api", f"repos/{REPO}/releases/tags/{tag}", "--jq", ".id"])
+            run(["gh", "api", "-X", "PATCH", f"repos/{REPO}/releases/{rid}",
+                 "-F", "make_latest=false"])
 
     print(f"[OK] GitHub release {tag} {'would be ' if dry else ''}published "
           f"({len(assets)} asset(s)).", flush=True)
