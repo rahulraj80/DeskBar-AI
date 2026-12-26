@@ -9,7 +9,7 @@
       "title": "DeskBar AI v2.8.4: Restart the board when the UI task wedges; bound touch reads",
       "changelog": "\u2022 Restart the board when the UI task wedges; bound touch reads",
       "url": "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.4.bin",
-      "size": 4200000
+      "size": 3305488
     },
     {
       "version": "2.8.3",
@@ -20,16 +20,6 @@
       "changelog": "\u2022 Refuse to install the running build or an older one from the OTA list",
       "url": "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.3.bin",
       "size": 3305072
-    },
-    {
-      "version": "2.8.2",
-      "type": "patch",
-      "build": 309,
-      "date": "Dec 25, 2026",
-      "title": "DeskBar AI v2.8.2: Consistent CLOCK card in the SquareLine source; drop the stale 2.7.0 row from the built-in OTA catalog",
-      "changelog": "\u2022 Consistent CLOCK card in the SquareLine source; drop the stale 2.7.0 row from the built-in OTA catalog",
-      "url": "https://raw.githubusercontent.com/rahulraj80/DeskBar-AI/main/releases/bin/firmware-v2.8.2.bin",
-      "size": 3304048
     }
   ]
 }
